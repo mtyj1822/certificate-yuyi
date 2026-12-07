@@ -149,4 +149,1420 @@
 
           <label for="bgInput" class="block border-2 border-dashed border-slate-300 hover:border-blue-500 hover:bg-blue-50/40 transition rounded-xl p-4 text-center cursor-pointer">
             <input id="bgInput" type="file" accept="image/png,image/jpeg,image/webp" class="hidden" />
-            <svg xmlns="
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-8 h-8 mx-auto text-slate-400 mb-1.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+            </svg>
+            <p class="text-sm font-medium text-slate-700">คลิกเพื่อเลือกไฟล์ภาพพื้นหลัง</p>
+            <p class="text-xs text-slate-400 mt-0.5">รองรับ PNG, JPG, WebP</p>
+          </label>
+
+          <button id="btnSampleBg" type="button" class="mt-3 w-full py-2 px-3 rounded-xl text-xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 transition">
+            ใช้ตัวอย่างพื้นหลัง (โรงเรียนตัวอย่างวิทยา)
+          </button>
+        </section>
+
+        <!-- 2. สลับโหมดการทำงาน (Excel -> PDF หรือ QR Code Event) -->
+        <section class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+          <!-- Tab Buttons -->
+          <div class="grid grid-cols-2 bg-slate-100 p-1.5 gap-1.5 border-b border-slate-200">
+            <button id="tabBtnBulk" type="button" class="py-2.5 px-2 rounded-xl text-xs font-semibold transition bg-white text-blue-700 shadow-sm">
+              ออกเกียรติบัตรแบบกลุ่ม<br><span class="font-normal text-[11px] text-slate-500">(Excel → PDF)</span>
+            </button>
+            <button id="tabBtnQr" type="button" class="py-2.5 px-2 rounded-xl text-xs font-semibold transition text-slate-600 hover:text-slate-900">
+              สร้าง QR Code กิจกรรม<br><span class="font-normal text-[11px] text-slate-500">(สแกนรับทางอีเมล)</span>
+            </button>
+          </div>
+
+          <!-- TAB 1: ออกเกียรติบัตรแบบกลุ่ม (Excel -> PDF) -->
+          <div id="tabPanelBulk" class="p-4 sm:p-5 space-y-4">
+            <div class="flex items-center justify-between">
+              <span class="text-sm font-semibold text-slate-800">แนบไฟล์รายชื่อ Excel / CSV</span>
+              <span id="dataStatusBadge" class="text-xs px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-500">0 รายชื่อ</span>
+            </div>
+
+            <label for="dataInput" class="block border-2 border-dashed border-slate-300 hover:border-blue-500 hover:bg-blue-50/40 transition rounded-xl p-4 text-center cursor-pointer">
+              <input id="dataInput" type="file" accept=".xlsx,.xls,.csv" class="hidden" />
+              <p class="text-sm font-medium text-slate-700">คลิกเพื่อเลือกไฟล์ .xlsx, .xls, .csv</p>
+              <p class="text-xs text-slate-400 mt-0.5">แถวแรกเป็นชื่อหัวตาราง (เช่น ชื่อ-นามสกุล, โรงเรียน)</p>
+            </label>
+
+            <div class="grid grid-cols-2 gap-2">
+              <button id="btnSampleData" type="button" class="py-2 px-3 rounded-xl text-xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 transition">
+                โหลดข้อมูลตัวอย่าง
+              </button>
+              <button id="btnDownloadSampleExcel" type="button" class="py-2 px-3 rounded-xl text-xs font-medium bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 transition">
+                ดาวน์โหลด .xlsx ตัวอย่าง
+              </button>
+            </div>
+
+            <button id="btnGeneratePdf" type="button" disabled class="w-full py-3.5 px-4 rounded-xl font-semibold text-sm text-white bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 disabled:from-slate-300 disabled:to-slate-300 disabled:cursor-not-allowed shadow-md transition flex items-center justify-center gap-2">
+              <span id="btnPdfText">สร้างไฟล์ PDF รวมทุกคน (ไฟล์เดียว)</span>
+            </button>
+
+            <div id="progressWrapper" class="hidden">
+              <div class="flex justify-between text-xs text-slate-600 mb-1">
+                <span id="progressLabel">กำลังสร้างเกียรติบัตร...</span>
+                <span id="progressPercent" class="font-semibold">0%</span>
+              </div>
+              <div class="w-full bg-slate-200 rounded-full h-2.5 overflow-hidden">
+                <div id="progressBar" class="bg-blue-600 h-2.5 rounded-full transition-all duration-200" style="width: 0%"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- TAB 2: สร้าง QR Code กิจกรรม -->
+          <div id="tabPanelQr" class="p-4 sm:p-5 space-y-4 hidden">
+            <div>
+              <label for="inputEventName" class="block text-xs font-semibold text-slate-700 mb-1">ชื่อกิจกรรม</label>
+              <input id="inputEventName" type="text" placeholder="เช่น การอบรมเชิงปฏิบัติการพัฒนาสื่อการสอน 2569" class="w-full text-sm rounded-xl border border-slate-300 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+            </div>
+
+            <!-- จัดการช่องกรอกข้อมูล -->
+            <div>
+              <div class="flex items-center justify-between mb-1.5">
+                <label class="text-xs font-semibold text-slate-700">ช่องข้อมูลที่ให้ผู้เข้าร่วมกรอก</label>
+                <span class="text-[11px] text-slate-400">ลากวางบนภาพด้านขวาได้</span>
+              </div>
+              <div id="qrFieldsList" class="space-y-1.5 mb-2"></div>
+              <div class="flex gap-2">
+                <input id="inputNewQrField" type="text" placeholder="เพิ่มช่องใหม่ เช่น ตำแหน่ง, รหัสประจำตัว" class="flex-1 text-xs rounded-xl border border-slate-300 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                <button id="btnAddQrField" type="button" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-900 text-white transition shrink-0">
+                  + เพิ่มช่อง
+                </button>
+              </div>
+            </div>
+
+            <button id="btnCreateEventQr" type="button" class="w-full py-3.5 px-4 rounded-xl font-semibold text-sm text-white bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 disabled:from-slate-300 disabled:to-slate-300 shadow-md transition flex items-center justify-center gap-2">
+              <span id="btnCreateEventText">บันทึกกิจกรรม & สร้าง QR Code</span>
+            </button>
+
+            <!-- ผลลัพธ์ QR Code -->
+            <div id="qrResultCard" class="hidden bg-slate-50 border border-slate-200 rounded-2xl p-4 text-center space-y-3">
+              <p class="text-xs font-semibold text-emerald-700">สร้าง QR Code กิจกรรมเรียบร้อยแล้ว!</p>
+              <div id="qrCodeBox" class="bg-white p-3 rounded-xl inline-block border border-slate-200 shadow-sm"></div>
+              <div class="text-left">
+                <label class="block text-[11px] text-slate-500 mb-1">ลิงก์สำหรับแชร์ให้ผู้เข้าร่วม:</label>
+                <input id="outputShareUrl" type="text" readonly class="w-full text-xs rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-slate-700" />
+              </div>
+              <div class="grid grid-cols-2 gap-2">
+                <button id="btnCopyShareUrl" type="button" class="py-2 px-3 rounded-xl text-xs font-semibold bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 transition">
+                  คัดลอกลิงก์
+                </button>
+                <button id="btnDownloadQrPng" type="button" class="py-2 px-3 rounded-xl text-xs font-semibold bg-blue-600 hover:bg-blue-700 text-white transition">
+                  ดาวน์โหลด QR (PNG)
+                </button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 3. แผงปรับแต่งรูปแบบข้อความที่กำลังเลือก -->
+        <section id="fieldSettingsSection" class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-5 hidden">
+          <div class="flex items-center justify-between mb-3">
+            <h2 class="font-semibold text-slate-900 text-sm">ปรับแต่งข้อความบนเกียรติบัตร</h2>
+            <span class="text-xs text-slate-400">คลิกที่กล่องข้อความ</span>
+          </div>
+
+          <div id="fieldChipList" class="flex flex-wrap gap-1.5 mb-3"></div>
+
+          <div id="activeFieldEditor" class="bg-slate-50 rounded-xl p-3.5 border border-slate-200 space-y-3 hidden">
+            <div class="flex items-center justify-between border-b border-slate-200 pb-2">
+              <span class="text-xs font-semibold text-blue-700">กำลังแต่ง: <span id="editingFieldName" class="text-slate-900"></span></span>
+              <button id="btnCenterX" type="button" class="text-xs px-2.5 py-1 rounded-lg bg-white border border-slate-300 hover:bg-blue-50 text-slate-700 transition font-medium">
+                จัดกึ่งกลางภาพ
+              </button>
+            </div>
+
+            <div class="grid grid-cols-12 gap-2">
+              <div class="col-span-8">
+                <label class="block text-xs text-slate-500 mb-1">ฟอนต์ภาษาไทย</label>
+                <select id="inputFontFamily" class="w-full text-sm rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                  <optgroup label="ฟอนต์มาตรฐาน">
+                    <option value="Sarabun">Sarabun (สารบรรณ)</option>
+                    <option value="Prompt">Prompt (พร้อมท์)</option>
+                    <option value="Kanit">Kanit (คณิต)</option>
+                    <option value="Charm">Charm (ตัวเขียน)</option>
+                    <option value="Mali">Mali (มะลิ)</option>
+                  </optgroup>
+                  <optgroup label="ฟอนต์ลายไทย / ทางการสวยงาม">
+                    <option value="Srisakdi" style="font-family: 'Srisakdi', cursive;">ศรีศักดิ์ (Srisakdi - ลายไทยโบราณ)</option>
+                    <option value="Charmonman" style="font-family: 'Charmonman', cursive;">ชามอนแมน (Charmonman - อาลักษณ์)</option>
+                    <option value="Chonburi" style="font-family: 'Chonburi', serif;">ชลบุรี (Chonburi - ไทยประยุกต์หนา)</option>
+                    <option value="Pattaya" style="font-family: 'Pattaya', sans-serif;">พัทยา (Pattaya - พู่กันไทย)</option>
+                    <option value="Maitree" style="font-family: 'Maitree', serif;">ไมตรี (Maitree - ทางการมีหัว)</option>
+                    <option value="Niramit" style="font-family: 'Niramit', sans-serif;">นิรมิต (Niramit - อ่อนช้อย)</option>
+                  </optgroup>
+                </select>
+              </div>
+              <div class="col-span-4">
+                <label class="block text-xs text-slate-500 mb-1">ขนาด (px)</label>
+                <input id="inputFontSize" type="number" min="12" max="260" step="2" class="w-full text-sm rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+              </div>
+            </div>
+
+            <div class="grid grid-cols-12 gap-2 items-end">
+              <div class="col-span-3">
+                <label class="block text-xs text-slate-500 mb-1">สีตัวอักษร</label>
+                <input id="inputColor" type="color" class="w-full h-9 rounded-lg border border-slate-300 bg-white p-0.5 cursor-pointer" />
+              </div>
+              <div class="col-span-3">
+                <label class="block text-xs text-slate-500 mb-1">ตัวหนา</label>
+                <button id="btnBold" type="button" class="w-full h-9 rounded-lg border border-slate-300 bg-white font-bold text-sm hover:bg-slate-100 transition">B</button>
+              </div>
+              <div class="col-span-6">
+                <label class="block text-xs text-slate-500 mb-1">จัดตำแหน่ง</label>
+                <div class="flex gap-1">
+                  <button data-align="left" type="button" class="btn-align flex-1 h-9 rounded-lg border border-slate-300 bg-white text-xs hover:bg-slate-100 transition">ซ้าย</button>
+                  <button data-align="center" type="button" class="btn-align flex-1 h-9 rounded-lg border border-slate-300 bg-white text-xs hover:bg-slate-100 transition">กลาง</button>
+                  <button data-align="right" type="button" class="btn-align flex-1 h-9 rounded-lg border border-slate-300 bg-white text-xs hover:bg-slate-100 transition">ขวา</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- ตัวอย่างสีแนะนำ & สีที่ใช้ล่าสุด -->
+            <div class="pt-2.5 border-t border-slate-200 space-y-2.5">
+              <div>
+                <span class="block text-[11px] font-medium text-slate-500 mb-1.5">สีแนะนำสำหรับเกียรติบัตร</span>
+                <div id="presetColorsBox" class="flex flex-wrap gap-1.5"></div>
+              </div>
+              <div id="recentColorsWrapper" class="hidden">
+                <div class="flex items-center justify-between mb-1.5">
+                  <span class="text-[11px] font-medium text-slate-500">สีที่ใช้ล่าสุด</span>
+                  <button id="btnClearRecentColors" type="button" class="text-[10px] text-slate-400 hover:text-rose-500 transition">ล้างประวัติสี</button>
+                </div>
+                <div id="recentColorsBox" class="flex flex-wrap gap-1.5"></div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+      </aside>
+
+      <!-- ฝั่งขวา: พื้นที่พรีวิวและลากวางข้อความ -->
+      <section class="lg:col-span-8 bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-5 flex flex-col">
+        <div class="flex flex-wrap items-center justify-between gap-3 pb-4 mb-4 border-b border-slate-200">
+          <div>
+            <h2 class="font-semibold text-slate-900">พื้นที่จัดวางข้อความ (ลากวางได้อิสระ)</h2>
+            <p class="text-xs text-slate-500">ลากกล่องข้อความบนภาพเพื่อจัดตำแหน่ง ระบบจะดูดเข้าเส้นกึ่งกลางให้อัตโนมัติ</p>
+          </div>
+
+          <!-- ตัวเลื่อนดูรายชื่อ (เฉพาะโหมด Excel) -->
+          <div id="previewNav" class="flex items-center gap-2 hidden">
+            <button id="btnPrevRow" type="button" class="p-2 rounded-lg border border-slate-300 hover:bg-slate-100 text-slate-700 transition" title="คนก่อนหน้า">
+              <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" /></svg>
+            </button>
+            <select id="rowSelector" class="text-xs sm:text-sm rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 max-w-[180px] sm:max-w-[240px] focus:outline-none focus:ring-2 focus:ring-blue-500"></select>
+            <button id="btnNextRow" type="button" class="p-2 rounded-lg border border-slate-300 hover:bg-slate-100 text-slate-700 transition" title="คนถัดไป">
+              <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" /></svg>
+            </button>
+          </div>
+        </div>
+
+        <div class="flex-1 bg-slate-100 rounded-xl border border-slate-200 p-3 sm:p-6 flex items-center justify-center min-h-[420px] sm:min-h-[540px] overflow-hidden">
+          <div id="emptyPreviewState" class="text-center max-w-md py-10">
+            <div class="w-16 h-16 rounded-2xl bg-white shadow-sm border border-slate-200 flex items-center justify-center mx-auto mb-4 text-slate-400">
+              <svg xmlns="http://www.w3.org/2000/svg" class="w-8 h-8" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+              </svg>
+            </div>
+            <h3 class="text-base font-semibold text-slate-700">ยังไม่มีภาพพื้นหลังเกียรติบัตร</h3>
+            <p class="text-xs text-slate-500 mt-1.5 leading-relaxed">
+              เริ่มจากแนบไฟล์ภาพพื้นหลังใน <strong>ขั้นตอนที่ 1</strong> ด้านซ้าย หรือกดปุ่ม <em>"ใช้ตัวอย่างพื้นหลัง"</em> เพื่อทดลองใช้งานได้ทันที
+            </p>
+          </div>
+
+          <div id="previewStage" class="relative shadow-xl rounded-lg overflow-hidden bg-white hidden select-none" style="max-width: 100%;">
+            <img id="bgPreviewImg" alt="ภาพพื้นหลังเกียรติบัตร" class="block max-w-full max-h-[70vh] w-auto h-auto pointer-events-none select-none" />
+            <div id="centerGuide"></div>
+            <div id="overlayLayer" class="absolute inset-0 overflow-hidden"></div>
+          </div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODE B: PARTICIPANT MODE (โหมดผู้เข้าร่วม - แสดงเมื่อมี ?event=ID) -->
+  <!-- ===================================================================== -->
+  <div id="participantView" class="flex-1 flex flex-col hidden bg-gradient-to-b from-blue-50/70 to-slate-50">
+    <div class="max-w-3xl w-full mx-auto px-4 py-6 sm:py-10 flex-1 flex flex-col">
+
+      <!-- Loading State -->
+      <div id="participantLoading" class="flex-1 flex flex-col items-center justify-center py-20 text-center">
+        <div class="w-12 h-12 border-4 border-blue-200 border-t-blue-600 rounded-full animate-spin mb-4"></div>
+        <p class="text-sm font-medium text-slate-600">กำลังโหลดข้อมูลกิจกรรมและแม่แบบเกียรติบัตร...</p>
+      </div>
+
+      <!-- Error State -->
+      <div id="participantError" class="hidden bg-white rounded-2xl border border-rose-200 shadow-sm p-6 text-center my-10">
+        <div class="w-12 h-12 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center mx-auto mb-3 font-bold text-xl">!</div>
+        <h2 class="text-base font-bold text-slate-900 mb-1">ไม่สามารถโหลดกิจกรรมได้</h2>
+        <p id="participantErrorMsg" class="text-sm text-slate-600 mb-4"></p>
+      </div>
+
+      <!-- Content State -->
+      <div id="participantContent" class="hidden space-y-6">
+        <div class="text-center">
+          <span class="inline-block text-xs font-semibold px-3 py-1 rounded-full bg-blue-100 text-blue-700 mb-2">ระบบรับเกียรติบัตรออนไลน์</span>
+          <h1 id="pEventTitle" class="text-xl sm:text-2xl font-bold text-slate-900"></h1>
+          <p class="text-xs sm:text-sm text-slate-500 mt-1">กรอกข้อมูลของคุณเพื่อดูตัวอย่างและรับเกียรติบัตรทางอีเมล</p>
+        </div>
+
+        <!-- Live Preview Canvas -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-3 sm:p-4">
+          <p class="text-xs font-medium text-slate-500 mb-2 text-center">ตัวอย่างเกียรติบัตรของคุณ (อัปเดตทันทีที่พิมพ์)</p>
+          <div class="bg-slate-100 rounded-xl overflow-hidden flex items-center justify-center p-2">
+            <canvas id="participantPreviewCanvas" class="max-w-full h-auto rounded-lg shadow-md"></canvas>
+          </div>
+        </div>
+
+        <!-- ฟอร์มกรอกข้อมูล -->
+        <form id="participantForm" class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-6 space-y-4">
+          <div id="pDynamicInputs" class="space-y-4"></div>
+
+          <div class="pt-2 border-t border-slate-100">
+            <label for="pEmailInput" class="block text-sm font-semibold text-slate-800 mb-1">
+              อีเมลสำหรับรับเกียรติบัตร <span class="text-rose-500">*</span>
+            </label>
+            <input id="pEmailInput" type="email" required placeholder="example@email.com" class="w-full text-sm rounded-xl border border-slate-300 px-3.5 py-2.5 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+          </div>
+
+          <button id="btnSubmitCert" type="submit" class="w-full py-3.5 px-4 rounded-xl font-semibold text-white bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 disabled:from-slate-400 disabled:to-slate-400 shadow-md transition flex items-center justify-center gap-2">
+            <span id="btnSubmitCertText">ส่งเกียรติบัตรเข้าอีเมล</span>
+          </button>
+
+          <!-- สถานะส่งอีเมลสำเร็จ -->
+          <div id="pSuccessBanner" class="hidden rounded-xl bg-emerald-50 border border-emerald-200 p-3.5 text-center text-sm text-emerald-800 font-medium">
+            ส่งเกียรติบัตรเข้าอีเมลของคุณเรียบร้อยแล้ว! (กรุณาตรวจสอบในกล่องจดหมายหรือ Spam)
+          </div>
+
+          <!-- ปุ่มดาวน์โหลดสำรองลงเครื่องทันที -->
+          <div class="pt-2 border-t border-slate-100">
+            <p class="text-xs text-slate-500 text-center mb-2.5">หรือดาวน์โหลดเก็บไว้ในเครื่องทันที:</p>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <button id="btnParticipantDownloadPng" type="button" class="py-2.5 px-4 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-800 transition">
+                ดาวน์โหลดรูปเกียรติบัตร (PNG)
+              </button>
+              <button id="btnParticipantDownloadPdf" type="button" class="py-2.5 px-4 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-800 transition">
+                ดาวน์โหลดเป็น PDF
+              </button>
+            </div>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL: คู่มือการใช้งาน (How to use) -->
+  <!-- ===================================================================== -->
+  <div id="guideModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-2xl w-full max-h-[85vh] flex flex-col overflow-hidden">
+      
+      <!-- หัวข้อ Modal -->
+      <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50">
+        <div class="flex items-center gap-2.5">
+          <span class="w-8 h-8 rounded-lg bg-blue-600 text-white flex items-center justify-center font-bold text-sm">?</span>
+          <div>
+            <h2 class="text-base font-bold text-slate-900">คู่มือการใช้งานระบบออกเกียรติบัตร</h2>
+            <p class="text-xs text-slate-500">ทำตามขั้นตอนง่ายๆ ใช้งานฟรี 100%</p>
+          </div>
+        </div>
+        <button id="btnCloseGuide" type="button" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200 transition">
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <!-- เนื้อหาคู่มือ -->
+      <div class="p-5 overflow-y-auto space-y-5 text-sm text-slate-700 leading-relaxed">
+        
+        <!-- โหมด 1 -->
+        <div class="bg-blue-50/60 border border-blue-100 rounded-xl p-4 space-y-2">
+          <h3 class="font-bold text-blue-800 flex items-center gap-2">
+            <span class="px-2 py-0.5 rounded-md bg-blue-600 text-white text-xs">โหมด 1</span>
+            ออกเกียรติบัตรแบบกลุ่ม (Excel → PDF ไฟล์เดียว)
+          </h3>
+          <ol class="list-decimal list-inside space-y-1.5 text-xs sm:text-sm text-slate-700">
+            <li><strong>แนบภาพพื้นหลัง:</strong> อัปโหลดไฟล์รูปเกียรติบัตรที่เว้นว่างตรงชื่อไว้ (PNG/JPG) หรือกด <em>"ใช้ตัวอย่างพื้นหลัง"</em> เพื่อลองเล่น</li>
+            <li><strong>แนบไฟล์รายชื่อ:</strong> เลือกไฟล์ Excel (<code>.xlsx</code>) หรือ <code>.csv</code> โดยให้ <strong>แถวแรกเป็นชื่อหัวตาราง</strong> เช่น ชื่อ-นามสกุล, โรงเรียน, รางวัล</li>
+            <li><strong>ลากวางและแต่งข้อความ:</strong> ลากกล่องข้อความบนภาพด้านขวาไปวางในจุดที่ต้องการ ปรับฟอนต์ ขนาด สี และตัวหนาได้อิสระ</li>
+            <li><strong>สร้างไฟล์ PDF:</strong> กดปุ่ม <em>"สร้างไฟล์ PDF รวมทุกคน"</em> ระบบจะรวมเกียรติบัตรทุกคนไว้ในไฟล์เดียวพร้อมสั่งพิมพ์</li>
+          </ol>
+        </div>
+
+        <!-- โหมด 2 -->
+        <div class="bg-emerald-50/60 border border-emerald-100 rounded-xl p-4 space-y-2">
+          <h3 class="font-bold text-emerald-800 flex items-center gap-2">
+            <span class="px-2 py-0.5 rounded-md bg-emerald-600 text-white text-xs">โหมด 2</span>
+            สร้าง QR Code กิจกรรม (ให้ผู้เข้าร่วมสแกนรับทางอีเมล)
+          </h3>
+          <ol class="list-decimal list-inside space-y-1.5 text-xs sm:text-sm text-slate-700">
+            <li><strong>แนบภาพพื้นหลัง</strong> ในขั้นตอนที่ 1 ให้เรียบร้อย แล้วกดสลับไปที่แท็บ <strong>"สร้าง QR Code กิจกรรม"</strong></li>
+            <li><strong>ตั้งชื่อกิจกรรม & เพิ่มช่องกรอกข้อมูล:</strong> กำหนดช่องที่ต้องการให้ผู้เข้าร่วมกรอก (เช่น ชื่อ-นามสกุล, โรงเรียน)</li>
+            <li><strong>จัดตำแหน่งบนภาพ:</strong> ลากกล่องข้อความตัวอย่างบนภาพด้านขวา และปรับฟอนต์/สีให้สวยงาม</li>
+            <li><strong>สร้างและแชร์ QR Code:</strong> กด <em>"บันทึกกิจกรรม & สร้าง QR Code"</em> แล้วดาวน์โหลดรูป QR ไปแปะหน้างานได้เลย ผู้เข้าร่วมที่สแกนจะกรอกชื่อและรับเกียรติบัตรทางอีเมลหรือดาวน์โหลดลงเครื่องได้ทันที</li>
+          </ol>
+        </div>
+
+        <!-- ทิปส์เพิ่มเติม -->
+        <div class="bg-amber-50 border border-amber-200 rounded-xl p-3.5 text-xs text-amber-900 space-y-1">
+          <p class="font-bold">💡 เคล็ดลับการใช้งาน:</p>
+          <p>• <strong>เส้นไกด์กึ่งกลาง:</strong> เวลาลากข้อความเข้าใกล้ตรงกลางภาพ จะมีเส้นประสีแดงช่วยดูดเข้ากึ่งกลางให้อัตโนมัติ</p>
+          <p>• <strong>ขนาดกระดาษ A4:</strong> หากต้องการพิมพ์ลง A4 พอดี แนะนำให้เตรียมภาพพื้นหลังสัดส่วน A4 (เช่น 29.7 × 21 ซม. จาก Canva)</p>
+          <p>• <strong>ความปลอดภัย:</strong> โหมดออก PDF ทำงานในเครื่องของคุณ 100% ข้อมูลรายชื่อนักเรียนไม่ถูกส่งไปเก็บที่อื่น</p>
+        </div>
+
+      </div>
+
+      <!-- ปุ่มปิดด้านล่าง -->
+      <div class="px-5 py-3 border-t border-slate-200 bg-slate-50 flex justify-end">
+        <button id="btnCloseGuideFooter" type="button" class="px-5 py-2 rounded-xl text-xs font-semibold bg-blue-600 hover:bg-blue-700 text-white transition">
+          เข้าใจแล้ว เริ่มใช้งานเลย
+        </button>
+      </div>
+    </div>
+  </div>
+  <!-- Hidden High-Res Export Canvas -->
+  <canvas id="exportCanvas" class="hidden"></canvas>
+
+  <script>
+    // =========================================================================
+    // ตั้งค่าลิงก์ Google Apps Script Web App URL ที่นี่
+    // =========================================================================
+    const GAS_WEB_APP_URL = 'https://script.google.com/macros/s/AKfycbz7u3-3s1QLWccoOCKkWiBz8Sc04yvy8-BwHlr9jhW2oQVM9c41wxJUHWyQ7Dm_dNwlpw/exec';
+
+    const STORAGE_GAS_KEY = 'cert_app_gas_url';
+
+    function getApiUrl() {
+      const saved = localStorage.getItem(STORAGE_GAS_KEY);
+      if (saved && saved.trim().startsWith('http')) return saved.trim();
+      return GAS_WEB_APP_URL;
+    }
+
+    function isApiUrlConfigured() {
+      const url = getApiUrl();
+      return url && url.startsWith('http') && !url.includes('ใส่_WEB_APP_URL');
+    }
+
+    // =========================================================================
+    // ระบบแจ้งเตือน Toast (แทน alert)
+    // =========================================================================
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toastContainer');
+      const toast = document.createElement('div');
+      const colors = {
+        success: 'bg-emerald-600 text-white',
+        error: 'bg-rose-600 text-white',
+        info: 'bg-slate-800 text-white'
+      };
+      toast.className = `${colors[type] || colors.info} px-4 py-3 rounded-xl shadow-lg text-sm font-medium pointer-events-auto transition-all duration-300`;
+      toast.textContent = message;
+      container.appendChild(toast);
+      setTimeout(() => {
+        toast.classList.add('opacity-0', '-translate-y-2');
+        setTimeout(() => toast.remove(), 300);
+      }, 3600);
+    }
+
+    // คัดลอกข้อความรองรับ iFrame
+    function copyTextToClipboard(text) {
+      const textarea = document.createElement('textarea');
+      textarea.value = text;
+      textarea.style.position = 'fixed';
+      textarea.style.opacity = '0';
+      document.body.appendChild(textarea);
+      textarea.select();
+      try {
+        document.execCommand('copy');
+        showToast('คัดลอกลิงก์เรียบร้อยแล้ว', 'success');
+      } catch (err) {
+        showToast('ไม่สามารถคัดลอกอัตโนมัติได้ กรุณากดคัดลอกเอง', 'error');
+      }
+      document.body.removeChild(textarea);
+    }
+
+    // =========================================================================
+    // ตรวจสอบโหมดการทำงานจาก URL (?event=EVENT_ID)
+    // =========================================================================
+    const urlParams = new URLSearchParams(window.location.search);
+    const eventIdParam = urlParams.get('event');
+
+    if (eventIdParam) {
+      document.getElementById('participantView').classList.remove('hidden');
+      initParticipantMode(eventIdParam);
+    } else {
+      document.getElementById('adminView').classList.remove('hidden');
+      initAdminMode();
+    }
+
+    // =========================================================================
+    // MODE A: ADMIN MODE
+    // =========================================================================
+    function initAdminMode() {
+      const state = {
+        mode: 'bulk',           // 'bulk' | 'qr'
+        bgImage: null,
+        naturalWidth: 0,
+        naturalHeight: 0,
+        // สำหรับโหมด Bulk Excel
+        rows: [],
+        headers: [],
+        bulkFields: [],
+        currentRowIndex: 0,
+        // สำหรับโหมด QR Event
+        qrFields: [
+          { key: 'ชื่อ-นามสกุล', xPercent: 50, yPercent: 42, fontFamily: 'Charm', fontSize: 64, color: '#1e3a8a', bold: true, align: 'center' },
+          { key: 'โรงเรียน/หน่วยงาน', xPercent: 50, yPercent: 54, fontFamily: 'Sarabun', fontSize: 40, color: '#334155', bold: false, align: 'center' }
+        ],
+        activeFieldKey: 'ชื่อ-นามสกุล',
+        isBusy: false
+      };
+
+      // DOM Refs
+      const btnToggleGasConfig = document.getElementById('btnToggleGasConfig');
+      const gasConfigPanel = document.getElementById('gasConfigPanel');
+      const inputGasUrl = document.getElementById('inputGasUrl');
+      const btnSaveGasUrl = document.getElementById('btnSaveGasUrl');
+      const btnResetGasUrl = document.getElementById('btnResetGasUrl');
+
+      const bgInput = document.getElementById('bgInput');
+      const btnSampleBg = document.getElementById('btnSampleBg');
+      const bgStatusBadge = document.getElementById('bgStatusBadge');
+
+      const tabBtnBulk = document.getElementById('tabBtnBulk');
+      const tabBtnQr = document.getElementById('tabBtnQr');
+      const tabPanelBulk = document.getElementById('tabPanelBulk');
+      const tabPanelQr = document.getElementById('tabPanelQr');
+
+      const dataInput = document.getElementById('dataInput');
+      const btnSampleData = document.getElementById('btnSampleData');
+      const btnDownloadSampleExcel = document.getElementById('btnDownloadSampleExcel');
+      const dataStatusBadge = document.getElementById('dataStatusBadge');
+      const btnGeneratePdf = document.getElementById('btnGeneratePdf');
+      const btnPdfText = document.getElementById('btnPdfText');
+      const progressWrapper = document.getElementById('progressWrapper');
+      const progressLabel = document.getElementById('progressLabel');
+      const progressPercent = document.getElementById('progressPercent');
+      const progressBar = document.getElementById('progressBar');
+
+      const inputEventName = document.getElementById('inputEventName');
+      const qrFieldsList = document.getElementById('qrFieldsList');
+      const inputNewQrField = document.getElementById('inputNewQrField');
+      const btnAddQrField = document.getElementById('btnAddQrField');
+      const btnCreateEventQr = document.getElementById('btnCreateEventQr');
+      const btnCreateEventText = document.getElementById('btnCreateEventText');
+      const qrResultCard = document.getElementById('qrResultCard');
+      const qrCodeBox = document.getElementById('qrCodeBox');
+      const outputShareUrl = document.getElementById('outputShareUrl');
+      const btnCopyShareUrl = document.getElementById('btnCopyShareUrl');
+      const btnDownloadQrPng = document.getElementById('btnDownloadQrPng');
+
+      const fieldSettingsSection = document.getElementById('fieldSettingsSection');
+      const fieldChipList = document.getElementById('fieldChipList');
+      const activeFieldEditor = document.getElementById('activeFieldEditor');
+      const editingFieldName = document.getElementById('editingFieldName');
+      const btnCenterX = document.getElementById('btnCenterX');
+      const inputFontFamily = document.getElementById('inputFontFamily');
+      const inputFontSize = document.getElementById('inputFontSize');
+      const inputColor = document.getElementById('inputColor');
+      const btnBold = document.getElementById('btnBold');
+      const alignButtons = document.querySelectorAll('.btn-align');
+
+      const previewNav = document.getElementById('previewNav');
+      const rowSelector = document.getElementById('rowSelector');
+      const btnPrevRow = document.getElementById('btnPrevRow');
+      const btnNextRow = document.getElementById('btnNextRow');
+      const emptyPreviewState = document.getElementById('emptyPreviewState');
+      const previewStage = document.getElementById('previewStage');
+      const bgPreviewImg = document.getElementById('bgPreviewImg');
+      const overlayLayer = document.getElementById('overlayLayer');
+      const centerGuide = document.getElementById('centerGuide');
+      const exportCanvas = document.getElementById('exportCanvas');
+
+      // เปิด-ปิด Modal คู่มือการใช้งาน
+      const guideModal = document.getElementById('guideModal');
+      const openGuide = () => { guideModal.classList.remove('hidden'); guideModal.classList.add('flex'); };
+      const closeGuide = () => { guideModal.classList.add('hidden'); guideModal.classList.remove('flex'); };
+
+      document.getElementById('btnOpenGuide').addEventListener('click', openGuide);
+      document.getElementById('btnCloseGuide').addEventListener('click', closeGuide);
+      document.getElementById('btnCloseGuideFooter').addEventListener('click', closeGuide);
+      guideModal.addEventListener('click', (e) => { if (e.target === guideModal) closeGuide(); });
+      document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !guideModal.classList.contains('hidden')) closeGuide(); });
+
+      // ตั้งค่า GAS URL
+      inputGasUrl.value = localStorage.getItem(STORAGE_GAS_KEY) || '';
+      btnToggleGasConfig.addEventListener('click', () => gasConfigPanel.classList.toggle('hidden'));
+      btnSaveGasUrl.addEventListener('click', () => {
+        const val = inputGasUrl.value.trim();
+        if (val && !val.startsWith('http')) {
+          showToast('กรุณากรอก URL ที่ขึ้นต้นด้วย https://', 'error');
+          return;
+        }
+        localStorage.setItem(STORAGE_GAS_KEY, val);
+        showToast('บันทึกลิงก์ Apps Script เรียบร้อยแล้ว', 'success');
+        gasConfigPanel.classList.add('hidden');
+      });
+      btnResetGasUrl.addEventListener('click', () => {
+        localStorage.removeItem(STORAGE_GAS_KEY);
+        inputGasUrl.value = '';
+        showToast('ล้างค่าที่บันทึกไว้แล้ว (กลับไปใช้ค่าเริ่มต้นในโค้ด)', 'info');
+      });
+
+      function getCurrentFields() {
+        return state.mode === 'bulk' ? state.bulkFields : state.qrFields;
+      }
+
+      function getActiveField() {
+        return getCurrentFields().find((f) => f.key === state.activeFieldKey) || null;
+      }
+
+      // สลับแท็บ
+      function switchTab(mode) {
+        state.mode = mode;
+        if (mode === 'bulk') {
+          tabBtnBulk.className = 'py-2.5 px-2 rounded-xl text-xs font-semibold transition bg-white text-blue-700 shadow-sm';
+          tabBtnQr.className = 'py-2.5 px-2 rounded-xl text-xs font-semibold transition text-slate-600 hover:text-slate-900';
+          tabPanelBulk.classList.remove('hidden');
+          tabPanelQr.classList.add('hidden');
+          previewNav.classList.toggle('hidden', state.rows.length === 0);
+        } else {
+          tabBtnQr.className = 'py-2.5 px-2 rounded-xl text-xs font-semibold transition bg-white text-emerald-700 shadow-sm';
+          tabBtnBulk.className = 'py-2.5 px-2 rounded-xl text-xs font-semibold transition text-slate-600 hover:text-slate-900';
+          tabPanelQr.classList.remove('hidden');
+          tabPanelBulk.classList.add('hidden');
+          previewNav.classList.add('hidden');
+        }
+        const fields = getCurrentFields();
+        state.activeFieldKey = fields[0]?.key || null;
+        renderQrFieldsList();
+        renderFieldChips();
+        syncEditorInputs();
+        renderOverlayFields();
+      }
+
+      tabBtnBulk.addEventListener('click', () => switchTab('bulk'));
+      tabBtnQr.addEventListener('click', () => switchTab('qr'));
+
+      // โหลดภาพพื้นหลัง
+      bgInput.addEventListener('change', (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (ev) => loadBackgroundImage(ev.target.result, file.name);
+        reader.readAsDataURL(file);
+      });
+
+      function loadBackgroundImage(dataUrl, label) {
+        const img = new Image();
+        img.onload = () => {
+          state.bgImage = img;
+          state.naturalWidth = img.naturalWidth;
+          state.naturalHeight = img.naturalHeight;
+
+          bgPreviewImg.src = dataUrl;
+          emptyPreviewState.classList.add('hidden');
+          previewStage.classList.remove('hidden');
+
+          bgStatusBadge.textContent = `${img.naturalWidth} × ${img.naturalHeight} px`;
+          bgStatusBadge.className = 'text-xs px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 font-medium';
+
+          renderFieldChips();
+          syncEditorInputs();
+          renderOverlayFields();
+          updatePdfButtonState();
+          showToast(`โหลดภาพ "${label}" เรียบร้อยแล้ว`, 'success');
+        };
+        img.onerror = () => showToast('ไม่สามารถอ่านไฟล์ภาพนี้ได้', 'error');
+        img.src = dataUrl;
+      }
+
+      // สร้างภาพพื้นหลังตัวอย่าง (ใช้ชื่อสมมติ "โรงเรียนตัวอย่างวิทยา")
+      btnSampleBg.addEventListener('click', () => {
+        const c = document.createElement('canvas');
+        c.width = 1600;
+        c.height = 1131;
+        const ctx = c.getContext('2d');
+
+        const grad = ctx.createLinearGradient(0, 0, c.width, c.height);
+        grad.addColorStop(0, '#fffdf7');
+        grad.addColorStop(1, '#f8f4e6');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, c.width, c.height);
+
+        ctx.strokeStyle = '#1e3a8a';
+        ctx.lineWidth = 28;
+        ctx.strokeRect(42, 42, c.width - 84, c.height - 84);
+
+        ctx.strokeStyle = '#d97706';
+        ctx.lineWidth = 6;
+        ctx.strokeRect(72, 72, c.width - 144, c.height - 144);
+
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#b45309';
+        ctx.font = '600 32px "Sarabun", sans-serif';
+        ctx.fillText('โรงเรียนตัวอย่างวิทยา', c.width / 2, 185);
+
+        ctx.fillStyle = '#1e3a8a';
+        ctx.font = 'bold 64px "Sarabun", sans-serif';
+        ctx.fillText('เกียรติบัตรฉบับนี้ให้ไว้เพื่อแสดงว่า', c.width / 2, 270);
+
+        ctx.strokeStyle = '#cbd5e1';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(420, 520);
+        ctx.lineTo(1180, 520);
+        ctx.stroke();
+
+        ctx.fillStyle = '#334155';
+        ctx.font = '400 34px "Sarabun", sans-serif';
+        ctx.fillText('ขออำนวยพรให้ประสบความสำเร็จและเจริญก้าวหน้าสืบไป', c.width / 2, 770);
+        ctx.fillText('ให้ไว้ ณ วันที่ 5 ธันวาคม พุทธศักราช 2569', c.width / 2, 830);
+
+        ctx.fillStyle = '#1e293b';
+        ctx.font = '600 30px "Sarabun", sans-serif';
+        ctx.fillText('( นายตัวอย่าง  รักการสอน )', c.width / 2, 955);
+        ctx.font = '400 26px "Sarabun", sans-serif';
+        ctx.fillStyle = '#64748b';
+        ctx.fillText('ผู้อำนวยการโรงเรียนตัวอย่างวิทยา', c.width / 2, 1000);
+
+        loadBackgroundImage(c.toDataURL('image/png'), 'ตัวอย่างพื้นหลัง');
+      });
+
+      // โหลดไฟล์รายชื่อ Excel / CSV
+      dataInput.addEventListener('change', (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          try {
+            const wb = XLSX.read(new Uint8Array(ev.target.result), { type: 'array' });
+            const jsonRows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { defval: '' });
+            if (!jsonRows.length) {
+              showToast('ไม่พบข้อมูลรายชื่อในไฟล์นี้', 'error');
+              return;
+            }
+            loadBulkData(jsonRows, file.name);
+          } catch (err) {
+            showToast('อ่านไฟล์ไม่สำเร็จ กรุณาใช้ไฟล์ .xlsx หรือ .csv', 'error');
+          }
+        };
+        reader.readAsArrayBuffer(file);
+      });
+
+      function loadBulkData(rows, sourceName) {
+        state.rows = rows;
+        state.headers = Object.keys(rows[0]);
+        state.currentRowIndex = 0;
+
+        const baseSize = state.naturalWidth ? Math.round(state.naturalWidth * 0.036) : 56;
+        state.bulkFields = state.headers.map((header, idx) => ({
+          key: header,
+          xPercent: 50,
+          yPercent: Math.min(40 + idx * 11, 85),
+          fontFamily: idx === 0 ? 'Charm' : 'Sarabun',
+          fontSize: idx === 0 ? Math.round(baseSize * 1.15) : Math.round(baseSize * 0.72),
+          color: idx === 0 ? '#1e3a8a' : '#334155',
+          bold: idx === 0,
+          align: 'center'
+        }));
+
+        state.activeFieldKey = state.bulkFields[0]?.key || null;
+        dataStatusBadge.textContent = `${rows.length} รายชื่อ`;
+        dataStatusBadge.className = 'text-xs px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 font-medium';
+
+        populateRowSelector();
+        previewNav.classList.remove('hidden');
+        renderFieldChips();
+        syncEditorInputs();
+        renderOverlayFields();
+        updatePdfButtonState();
+        showToast(`โหลดข้อมูลจาก "${sourceName}" จำนวน ${rows.length} รายชื่อ`, 'success');
+      }
+
+      btnSampleData.addEventListener('click', () => {
+        const sampleRows = [
+          { 'ชื่อ-นามสกุล': 'เด็กหญิงกานดา  ใจดี', 'โรงเรียน': 'โรงเรียนตัวอย่างวิทยา', 'รางวัล': 'รางวัลชนะเลิศ เหรียญทอง' },
+          { 'ชื่อ-นามสกุล': 'เด็กชายธนกฤต  รักเรียน', 'โรงเรียน': 'โรงเรียนตัวอย่างวิทยา', 'รางวัล': 'รางวัลรองชนะเลิศอันดับ 1' },
+          { 'ชื่อ-นามสกุล': 'เด็กหญิงพิมพ์ชนก  แสนสุข', 'โรงเรียน': 'โรงเรียนตัวอย่างวิทยา', 'รางวัล': 'รางวัลรองชนะเลิศอันดับ 2' }
+        ];
+        loadBulkData(sampleRows, 'ข้อมูลตัวอย่าง');
+      });
+
+      btnDownloadSampleExcel.addEventListener('click', () => {
+        const sampleRows = [
+          { 'ชื่อ-นามสกุล': 'เด็กหญิงกานดา  ใจดี', 'โรงเรียน': 'โรงเรียนตัวอย่างวิทยา', 'รางวัล': 'รางวัลชนะเลิศ เหรียญทอง' },
+          { 'ชื่อ-นามสกุล': 'เด็กชายธนกฤต  รักเรียน', 'โรงเรียน': 'โรงเรียนตัวอย่างวิทยา', 'รางวัล': 'รางวัลรองชนะเลิศอันดับ 1' }
+        ];
+        const ws = XLSX.utils.json_to_sheet(sampleRows);
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, ws, 'รายชื่อ');
+        XLSX.writeFile(wb, 'ตัวอย่างรายชื่อเกียรติบัตร.xlsx');
+        showToast('ดาวน์โหลดไฟล์ตัวอย่าง .xlsx เรียบร้อยแล้ว', 'success');
+      });
+
+      function populateRowSelector() {
+        rowSelector.innerHTML = '';
+        const firstCol = state.headers[0];
+        state.rows.forEach((row, idx) => {
+          const opt = document.createElement('option');
+          opt.value = idx;
+          opt.textContent = `${idx + 1}/${state.rows.length}: ${row[firstCol] || '(ว่าง)'}`;
+          rowSelector.appendChild(opt);
+        });
+        rowSelector.value = state.currentRowIndex;
+      }
+
+      rowSelector.addEventListener('change', (e) => {
+        state.currentRowIndex = parseInt(e.target.value, 10);
+        renderOverlayFields();
+      });
+      btnPrevRow.addEventListener('click', () => {
+        if (!state.rows.length) return;
+        state.currentRowIndex = (state.currentRowIndex - 1 + state.rows.length) % state.rows.length;
+        rowSelector.value = state.currentRowIndex;
+        renderOverlayFields();
+      });
+      btnNextRow.addEventListener('click', () => {
+        if (!state.rows.length) return;
+        state.currentRowIndex = (state.currentRowIndex + 1) % state.rows.length;
+        rowSelector.value = state.currentRowIndex;
+        renderOverlayFields();
+      });
+
+      // จัดการช่องกรอกข้อมูลสำหรับโหมด QR Code
+      function renderQrFieldsList() {
+        qrFieldsList.innerHTML = '';
+        state.qrFields.forEach((f, idx) => {
+          const row = document.createElement('div');
+          row.className = 'flex items-center justify-between gap-2 bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5 text-xs';
+          row.innerHTML = `<span class="font-medium text-slate-700">${idx + 1}. ${f.key}</span>`;
+          if (state.qrFields.length > 1) {
+            const delBtn = document.createElement('button');
+            delBtn.type = 'button';
+            delBtn.className = 'text-rose-500 hover:text-rose-700 font-semibold px-1';
+            delBtn.textContent = 'ลบ';
+            delBtn.addEventListener('click', () => {
+              state.qrFields.splice(idx, 1);
+              if (state.activeFieldKey === f.key) {
+                state.activeFieldKey = state.qrFields[0]?.key || null;
+              }
+              renderQrFieldsList();
+              renderFieldChips();
+              syncEditorInputs();
+              renderOverlayFields();
+            });
+            row.appendChild(delBtn);
+          }
+          qrFieldsList.appendChild(row);
+        });
+      }
+
+      btnAddQrField.addEventListener('click', () => {
+        const name = inputNewQrField.value.trim();
+        if (!name) return;
+        if (state.qrFields.some((f) => f.key === name)) {
+          showToast('มีชื่อช่องนี้อยู่แล้ว', 'error');
+          return;
+        }
+        state.qrFields.push({
+          key: name,
+          xPercent: 50,
+          yPercent: Math.min(42 + state.qrFields.length * 10, 85),
+          fontFamily: 'Sarabun',
+          fontSize: 38,
+          color: '#334155',
+          bold: false,
+          align: 'center'
+        });
+        inputNewQrField.value = '';
+        state.activeFieldKey = name;
+        renderQrFieldsList();
+        renderFieldChips();
+        syncEditorInputs();
+        renderOverlayFields();
+      });
+
+      // แผงปรับแต่งฟอนต์และสไตล์
+      function renderFieldChips() {
+        const fields = getCurrentFields();
+        fieldSettingsSection.classList.toggle('hidden', fields.length === 0);
+        fieldChipList.innerHTML = '';
+        fields.forEach((f) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          const isActive = f.key === state.activeFieldKey;
+          btn.className = `px-3 py-1.5 rounded-xl border text-xs font-medium transition ${
+            isActive ? 'bg-blue-50 border-blue-500 text-blue-700 ring-2 ring-blue-100' : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
+          }`;
+          btn.textContent = f.key;
+          btn.addEventListener('click', () => {
+            state.activeFieldKey = f.key;
+            renderFieldChips();
+            syncEditorInputs();
+            renderOverlayFields();
+          });
+          fieldChipList.appendChild(btn);
+        });
+      }
+
+      function syncEditorInputs() {
+        const f = getActiveField();
+        if (!f) {
+          activeFieldEditor.classList.add('hidden');
+          return;
+        }
+        activeFieldEditor.classList.remove('hidden');
+        editingFieldName.textContent = f.key;
+        inputFontFamily.value = f.fontFamily;
+        inputFontSize.value = f.fontSize;
+        inputColor.value = f.color;
+        btnBold.className = `w-full h-9 rounded-lg border text-sm font-bold transition ${
+          f.bold ? 'bg-blue-600 text-white border-blue-600' : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-100'
+        }`;
+        alignButtons.forEach((btn) => {
+          const active = btn.dataset.align === f.align;
+          btn.className = `btn-align flex-1 h-9 rounded-lg border text-xs transition ${
+            active ? 'bg-blue-600 text-white border-blue-600 font-medium' : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-100'
+          }`;
+        });
+      }
+
+      inputFontFamily.addEventListener('change', (e) => { const f = getActiveField(); if (f) { f.fontFamily = e.target.value; renderOverlayFields(); } });
+      inputFontSize.addEventListener('input', (e) => { const f = getActiveField(); const v = parseInt(e.target.value, 10); if (f && v >= 10) { f.fontSize = v; renderOverlayFields(); } });
+
+      // =====================================================================
+      // ระบบสีแนะนำ (Preset) และบันทึกสีที่ใช้ล่าสุด (Recent Colors)
+      // =====================================================================
+      const STORAGE_RECENT_COLORS_KEY = 'cert_app_recent_colors';
+      const PRESET_COLORS = [
+        { hex: '#1e3a8a', name: 'น้ำเงินกรมท่า' },
+        { hex: '#0f172a', name: 'ดำทางการ' },
+        { hex: '#334155', name: 'เทาเข้ม' },
+        { hex: '#b45309', name: 'ทองเข้ม' },
+        { hex: '#d97706', name: 'ทองสว่าง' },
+        { hex: '#991b1b', name: 'แดงเลือดหมู' },
+        { hex: '#065f46', name: 'เขียวเข้ม' },
+        { hex: '#581c87', name: 'ม่วงเข้ม' },
+        { hex: '#78350f', name: 'น้ำตาลเข้ม' },
+        { hex: '#ffffff', name: 'ขาว' }
+      ];
+
+      const presetColorsBox = document.getElementById('presetColorsBox');
+      const recentColorsWrapper = document.getElementById('recentColorsWrapper');
+      const recentColorsBox = document.getElementById('recentColorsBox');
+      const btnClearRecentColors = document.getElementById('btnClearRecentColors');
+
+      function getRecentColors() {
+        try {
+          const saved = JSON.parse(localStorage.getItem(STORAGE_RECENT_COLORS_KEY) || '[]');
+          return Array.isArray(saved) ? saved : [];
+        } catch {
+          return [];
+        }
+      }
+
+      function saveRecentColor(hex) {
+        if (!hex) return;
+        const normalized = hex.toLowerCase();
+        let list = getRecentColors().filter((c) => c !== normalized);
+        list.unshift(normalized);
+        list = list.slice(0, 8); // เก็บสูงสุด 8 สีล่าสุด
+        localStorage.setItem(STORAGE_RECENT_COLORS_KEY, JSON.stringify(list));
+        renderColorSwatches();
+      }
+
+      function applyFieldColor(hex, shouldSave = true) {
+        const f = getActiveField();
+        if (!f) return;
+        f.color = hex;
+        inputColor.value = hex;
+        renderOverlayFields();
+        if (shouldSave) saveRecentColor(hex);
+      }
+
+      function createColorDot(hex, title) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.title = `${title} (${hex.toUpperCase()})`;
+        btn.style.backgroundColor = hex;
+        btn.className = 'w-6 h-6 rounded-full border border-slate-300 shadow-xs hover:scale-110 transition cursor-pointer';
+        btn.addEventListener('click', () => applyFieldColor(hex, true));
+        return btn;
+      }
+
+      function renderColorSwatches() {
+        // แสดงสีแนะนำ
+        presetColorsBox.innerHTML = '';
+        PRESET_COLORS.forEach((c) => {
+          presetColorsBox.appendChild(createColorDot(c.hex, c.name));
+        });
+
+        // แสดงสีที่ใช้ล่าสุด
+        const recents = getRecentColors();
+        recentColorsWrapper.classList.toggle('hidden', recents.length === 0);
+        recentColorsBox.innerHTML = '';
+        recents.forEach((hex) => {
+          recentColorsBox.appendChild(createColorDot(hex, 'สีล่าสุด'));
+        });
+      }
+
+      inputColor.addEventListener('input', (e) => applyFieldColor(e.target.value, false));
+      inputColor.addEventListener('change', (e) => saveRecentColor(e.target.value));
+
+      btnClearRecentColors.addEventListener('click', () => {
+        localStorage.removeItem(STORAGE_RECENT_COLORS_KEY);
+        renderColorSwatches();
+      });
+
+      renderColorSwatches();
+
+      btnBold.addEventListener('click', () => { const f = getActiveField(); if (f) { f.bold = !f.bold; syncEditorInputs(); renderOverlayFields(); } });
+      alignButtons.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const f = getActiveField();
+          if (f) {
+            f.align = btn.dataset.align;
+            if (f.align === 'left') f.xPercent = 10;       // ชิดซ้าย (เว้นขอบ 10%)
+            else if (f.align === 'center') f.xPercent = 50; // กึ่งกลางภาพ
+            else if (f.align === 'right') f.xPercent = 90;  // ชิดขวา (เว้นขอบ 10%)
+            syncEditorInputs();
+            renderOverlayFields();
+          }
+        });
+      });
+      btnCenterX.addEventListener('click', () => {
+        const f = getActiveField();
+        if (f) { f.xPercent = 50; f.align = 'center'; syncEditorInputs(); renderOverlayFields(); }
+      });
+
+      // แสดงกล่องข้อความบนภาพและลากวาง
+      function renderOverlayFields() {
+        overlayLayer.innerHTML = '';
+        if (!state.bgImage) return;
+
+        const fields = getCurrentFields();
+        const currentRow = state.mode === 'bulk' ? (state.rows[state.currentRowIndex] || {}) : null;
+        const displayedWidth = bgPreviewImg.clientWidth || state.naturalWidth;
+        const scale = displayedWidth / state.naturalWidth;
+
+        fields.forEach((field) => {
+          const el = document.createElement('div');
+          el.className = `draggable-field ${field.key === state.activeFieldKey ? 'active-field' : ''}`;
+          el.textContent = state.mode === 'bulk' ? String(currentRow[field.key] ?? '') : `[ ${field.key} ]`;
+
+          el.style.fontFamily = `"${field.fontFamily}", sans-serif`;
+          el.style.fontSize = `${Math.max(8, field.fontSize * scale)}px`;
+          el.style.color = field.color;
+          el.style.fontWeight = field.bold ? '700' : '400';
+          el.style.left = `${field.xPercent}%`;
+          el.style.top = `${field.yPercent}%`;
+
+          if (field.align === 'center') el.style.transform = 'translate(-50%, -50%)';
+          else if (field.align === 'right') el.style.transform = 'translate(-100%, -50%)';
+          else el.style.transform = 'translate(0%, -50%)';
+
+          const startDrag = (startEv) => {
+            startEv.preventDefault();
+            state.activeFieldKey = field.key;
+            renderFieldChips();
+            syncEditorInputs();
+
+            document.querySelectorAll('.draggable-field').forEach((n) => n.classList.remove('active-field'));
+            el.classList.add('active-field');
+
+            const rect = overlayLayer.getBoundingClientRect();
+            const pt = startEv.touches ? startEv.touches[0] : startEv;
+            const startX = pt.clientX;
+            const startY = pt.clientY;
+            const origX = field.xPercent;
+            const origY = field.yPercent;
+
+            const onMove = (moveEv) => {
+              const p = moveEv.touches ? moveEv.touches[0] : moveEv;
+              let newX = Math.max(0, Math.min(100, origX + ((p.clientX - startX) / rect.width) * 100));
+              let newY = Math.max(0, Math.min(100, origY + ((p.clientY - startY) / rect.height) * 100));
+
+              if (Math.abs(newX - 50) < 1.5) {
+                newX = 50;
+                centerGuide.style.display = 'block';
+              } else {
+                centerGuide.style.display = 'none';
+              }
+
+              field.xPercent = newX;
+              field.yPercent = newY;
+              el.style.left = `${newX}%`;
+              el.style.top = `${newY}%`;
+            };
+
+            const onEnd = () => {
+              centerGuide.style.display = 'none';
+              window.removeEventListener('mousemove', onMove);
+              window.removeEventListener('mouseup', onEnd);
+              window.removeEventListener('touchmove', onMove);
+              window.removeEventListener('touchend', onEnd);
+            };
+
+            window.addEventListener('mousemove', onMove);
+            window.addEventListener('mouseup', onEnd);
+            window.addEventListener('touchmove', onMove, { passive: false });
+            window.addEventListener('touchend', onEnd);
+          };
+
+          el.addEventListener('mousedown', startDrag);
+          el.addEventListener('touchstart', startDrag, { passive: false });
+          overlayLayer.appendChild(el);
+        });
+      }
+
+      window.addEventListener('resize', () => {
+        if (state.bgImage) renderOverlayFields();
+      });
+
+      function updatePdfButtonState() {
+        const ready = Boolean(state.bgImage && state.rows.length > 0 && !state.isBusy);
+        btnGeneratePdf.disabled = !ready;
+        btnPdfText.textContent = state.rows.length > 0
+          ? `สร้างไฟล์ PDF รวมทุกคน (${state.rows.length} หน้า)`
+          : 'สร้างไฟล์ PDF รวมทุกคน (ไฟล์เดียว)';
+      }
+
+      // สร้าง PDF รวมทุกคน (โหมด Bulk)
+      btnGeneratePdf.addEventListener('click', async () => {
+        if (!state.bgImage || !state.rows.length || state.isBusy) return;
+        state.isBusy = true;
+        updatePdfButtonState();
+        progressWrapper.classList.remove('hidden');
+
+        try {
+          await document.fonts.ready;
+          const { jsPDF } = window.jspdf;
+          const w = state.naturalWidth;
+          const h = state.naturalHeight;
+          const orientation = w >= h ? 'landscape' : 'portrait';
+          const pdf = new jsPDF({ orientation, unit: 'px', format: [w, h], hotfixes: ['px_scaling'] });
+
+          exportCanvas.width = w;
+          exportCanvas.height = h;
+          const ctx = exportCanvas.getContext('2d');
+
+          for (let i = 0; i < state.rows.length; i++) {
+            const row = state.rows[i];
+            ctx.clearRect(0, 0, w, h);
+            ctx.drawImage(state.bgImage, 0, 0, w, h);
+
+            state.bulkFields.forEach((f) => {
+              const text = String(row[f.key] ?? '');
+              ctx.font = `${f.bold ? '700 ' : '400 '}${f.fontSize}px "${f.fontFamily}", sans-serif`;
+              ctx.fillStyle = f.color;
+              ctx.textAlign = f.align;
+              ctx.textBaseline = 'middle';
+              ctx.fillText(text, (f.xPercent / 100) * w, (f.yPercent / 100) * h);
+            });
+
+            const imgData = exportCanvas.toDataURL('image/jpeg', 0.94);
+            if (i > 0) pdf.addPage([w, h], orientation);
+            pdf.addImage(imgData, 'JPEG', 0, 0, w, h, undefined, 'FAST');
+
+            const pct = Math.round(((i + 1) / state.rows.length) * 100);
+            progressLabel.textContent = `กำลังสร้างหน้าที่ ${i + 1} จาก ${state.rows.length}...`;
+            progressPercent.textContent = `${pct}%`;
+            progressBar.style.width = `${pct}%`;
+            await new Promise((r) => setTimeout(r, 15));
+          }
+
+          const now = new Date();
+          const pad = (n) => String(n).padStart(2, '0');
+          const ts = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}_${pad(now.getHours())}${pad(now.getMinutes())}`;
+          pdf.save(`Certificates_${ts}.pdf`);
+          showToast(`สร้างไฟล์ PDF สำเร็จทั้งหมด ${state.rows.length} หน้า!`, 'success');
+        } catch (err) {
+          console.error(err);
+          showToast('เกิดข้อผิดพลาดขณะสร้างไฟล์ PDF', 'error');
+        } finally {
+          state.isBusy = false;
+          updatePdfButtonState();
+          setTimeout(() => { progressWrapper.classList.add('hidden'); progressBar.style.width = '0%'; }, 1800);
+        }
+      });
+
+      // บันทึกกิจกรรม & สร้าง QR Code (ส่งไป Google Apps Script)
+      btnCreateEventQr.addEventListener('click', async () => {
+        if (!state.bgImage) {
+          showToast('กรุณาแนบภาพพื้นหลังเกียรติบัตรก่อนครับ', 'error');
+          return;
+        }
+        const eventName = inputEventName.value.trim();
+        if (!eventName) {
+          showToast('กรุณากรอกชื่อกิจกรรม', 'error');
+          return;
+        }
+        if (!isApiUrlConfigured()) {
+          showToast('ยังไม่ได้ตั้งค่าลิงก์ Google Apps Script (กดปุ่ม "ตั้งค่าลิงก์ Apps Script" ด้านบน)', 'error');
+          gasConfigPanel.classList.remove('hidden');
+          return;
+        }
+
+        btnCreateEventQr.disabled = true;
+        btnCreateEventText.textContent = 'กำลังบันทึกกิจกรรมและสร้าง QR Code...';
+
+        try {
+          // ย่อขนาดภาพพื้นหลังให้ไม่เกิน 1600px เพื่อความเร็วและประหยัดพื้นที่
+          const maxW = 1600;
+          const scale = state.naturalWidth > maxW ? maxW / state.naturalWidth : 1;
+          const outW = Math.round(state.naturalWidth * scale);
+          const outH = Math.round(state.naturalHeight * scale);
+
+          const c = document.createElement('canvas');
+          c.width = outW;
+          c.height = outH;
+          c.getContext('2d').drawImage(state.bgImage, 0, 0, outW, outH);
+          const dataUrl = c.toDataURL('image/jpeg', 0.88);
+          const bgBase64 = dataUrl.split(',')[1];
+
+          // ปรับขนาดฟอนต์ตามสเกลภาพที่ย่อลง
+          const scaledFields = state.qrFields.map((f) => ({
+            ...f,
+            fontSize: Math.round(f.fontSize * scale)
+          }));
+
+          const res = await fetch(getApiUrl(), {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify({
+              action: 'createEvent',
+              eventName,
+              bgBase64,
+              bgMimeType: 'image/jpeg',
+              fields: scaledFields,
+              canvasWidth: outW,
+              canvasHeight: outH
+            })
+          });
+
+          const result = await res.json();
+          if (result.status !== 'success' || !result.eventId) {
+            throw new Error(result.message || 'ไม่สามารถสร้างกิจกรรมได้');
+          }
+
+          const shareUrl = `${window.location.origin}${window.location.pathname}?event=${encodeURIComponent(result.eventId)}`;
+          outputShareUrl.value = shareUrl;
+          qrCodeBox.innerHTML = '';
+          new QRCode(qrCodeBox, {
+            text: shareUrl,
+            width: 220,
+            height: 220,
+            colorDark: '#0f172a',
+            colorLight: '#ffffff',
+            correctLevel: QRCode.CorrectLevel.H
+          });
+          qrResultCard.classList.remove('hidden');
+          showToast('สร้าง QR Code กิจกรรมเรียบร้อยแล้ว!', 'success');
+        } catch (err) {
+          console.error(err);
+          showToast(`เกิดข้อผิดพลาด: ${err.message}`, 'error');
+        } finally {
+          btnCreateEventQr.disabled = false;
+          btnCreateEventText.textContent = 'บันทึกกิจกรรม & สร้าง QR Code';
+        }
+      });
+
+      btnCopyShareUrl.addEventListener('click', () => {
+        if (outputShareUrl.value) copyTextToClipboard(outputShareUrl.value);
+      });
+
+      btnDownloadQrPng.addEventListener('click', () => {
+        const qrCanvas = qrCodeBox.querySelector('canvas');
+        const qrImg = qrCodeBox.querySelector('img');
+        const dataUrl = qrCanvas ? qrCanvas.toDataURL('image/png') : (qrImg ? qrImg.src : null);
+        if (!dataUrl) return;
+        const a = document.createElement('a');
+        a.href = dataUrl;
+        a.download = `QR_${(inputEventName.value.trim() || 'Event').replace(/\s+/g, '_')}.png`;
+        a.click();
+      });
+
+      // เริ่มต้นแสดงรายการช่อง QR
+      renderQrFieldsList();
+    }
+
+    // =========================================================================
+    // MODE B: PARTICIPANT MODE (ผู้เข้าร่วมสแกน QR Code)
+    // =========================================================================
+    async function initParticipantMode(eventId) {
+      const loadingEl = document.getElementById('participantLoading');
+      const errorEl = document.getElementById('participantError');
+      const errorMsgEl = document.getElementById('participantErrorMsg');
+      const contentEl = document.getElementById('participantContent');
+
+      const pEventTitle = document.getElementById('pEventTitle');
+      const previewCanvas = document.getElementById('participantPreviewCanvas');
+      const pDynamicInputs = document.getElementById('pDynamicInputs');
+      const pEmailInput = document.getElementById('pEmailInput');
+      const participantForm = document.getElementById('participantForm');
+      const btnSubmitCert = document.getElementById('btnSubmitCert');
+      const btnSubmitCertText = document.getElementById('btnSubmitCertText');
+      const pSuccessBanner = document.getElementById('pSuccessBanner');
+      const btnDownloadPng = document.getElementById('btnParticipantDownloadPng');
+      const btnDownloadPdf = document.getElementById('btnParticipantDownloadPdf');
+
+      if (!isApiUrlConfigured()) {
+        loadingEl.classList.add('hidden');
+        errorEl.classList.remove('hidden');
+        errorMsgEl.textContent = 'ผู้จัดงานยังไม่ได้ตั้งค่าลิงก์ Google Apps Script (GAS_WEB_APP_URL) ในไฟล์ index.html';
+        return;
+      }
+
+      let eventData = null;
+      let bgImg = null;
+      const formValues = {};
+
+      try {
+        const res = await fetch(`${getApiUrl()}?action=getEvent&id=${encodeURIComponent(eventId)}`);
+        const data = await res.json();
+        if (data.status !== 'success') {
+          throw new Error(data.message || 'ไม่พบข้อมูลกิจกรรมนี้ หรือลิงก์อาจไม่ถูกต้อง');
+        }
+        eventData = data;
+
+        // โหลดภาพพื้นหลัง
+        bgImg = await new Promise((resolve, reject) => {
+          const img = new Image();
+          img.crossOrigin = 'anonymous';
+          img.onload = () => resolve(img);
+          img.onerror = () => reject(new Error('ไม่สามารถโหลดภาพพื้นหลังเกียรติบัตรได้'));
+          img.src = eventData.bgDataUrl;
+        });
+
+        await document.fonts.ready;
+
+        pEventTitle.textContent = eventData.eventName || 'รับเกียรติบัตรออนไลน์';
+        previewCanvas.width = eventData.canvasWidth || bgImg.naturalWidth;
+        previewCanvas.height = eventData.canvasHeight || bgImg.naturalHeight;
+
+        // สร้างช่องกรอกข้อมูลตาม fields ที่ผู้จัดงานกำหนด
+        pDynamicInputs.innerHTML = '';
+        (eventData.fields || []).forEach((field, idx) => {
+          formValues[field.key] = '';
+          const group = document.createElement('div');
+          const inputId = `pField_${idx}`;
+          group.innerHTML = `
+            <label for="${inputId}" class="block text-sm font-semibold text-slate-800 mb-1">
+              ${field.key} <span class="text-rose-500">*</span>
+            </label>
+            <input id="${inputId}" type="text" required placeholder="กรอก${field.key}" class="w-full text-sm rounded-xl border border-slate-300 px-3.5 py-2.5 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+          `;
+          const inputEl = group.querySelector('input');
+          inputEl.addEventListener('input', (e) => {
+            formValues[field.key] = e.target.value;
+            drawParticipantCertificate();
+          });
+          pDynamicInputs.appendChild(group);
+        });
+
+        drawParticipantCertificate();
+        loadingEl.classList.add('hidden');
+        contentEl.classList.remove('hidden');
+      } catch (err) {
+        console.error(err);
+        loadingEl.classList.add('hidden');
+        errorEl.classList.remove('hidden');
+        errorMsgEl.textContent = err.message || 'เกิดข้อผิดพลาดในการเชื่อมต่อเซิร์ฟเวอร์';
+        return;
+      }
+
+      // วาดเกียรติบัตรแบบเรียลไทม์บน Canvas
+      function drawParticipantCertificate() {
+        const w = previewCanvas.width;
+        const h = previewCanvas.height;
+        const ctx = previewCanvas.getContext('2d');
+        ctx.clearRect(0, 0, w, h);
+        ctx.drawImage(bgImg, 0, 0, w, h);
+
+        (eventData.fields || []).forEach((f) => {
+          const text = formValues[f.key] || `[ ${f.key} ]`;
+          ctx.font = `${f.bold ? '700 ' : '400 '}${f.fontSize}px "${f.fontFamily}", sans-serif`;
+          ctx.fillStyle = f.color;
+          ctx.textAlign = f.align;
+          ctx.textBaseline = 'middle';
+          ctx.fillText(text, (f.xPercent / 100) * w, (f.yPercent / 100) * h);
+        });
+      }
+
+      // ส่งเกียรติบัตรเข้าอีเมล
+      participantForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const email = pEmailInput.value.trim();
+        if (!email) return;
+
+        btnSubmitCert.disabled = true;
+        btnSubmitCertText.textContent = 'กำลังสร้างและส่งเกียรติบัตรเข้าอีเมล...';
+        pSuccessBanner.classList.add('hidden');
+
+        try {
+          drawParticipantCertificate();
+          const dataUrl = previewCanvas.toDataURL('image/png');
+          const imageBase64 = dataUrl.split(',')[1];
+          const firstVal = Object.values(formValues)[0] || 'Certificate';
+          const fileName = `เกียรติบัตร_${firstVal.replace(/\s+/g, '_')}.png`;
+
+          const res = await fetch(getApiUrl(), {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify({
+              action: 'submitCert',
+              eventId,
+              eventName: eventData.eventName,
+              email,
+              formData: formValues,
+              imageBase64,
+              fileName
+            })
+          });
+
+          const result = await res.json();
+          if (result.status !== 'success') {
+            throw new Error(result.message || 'ส่งอีเมลไม่สำเร็จ');
+          }
+
+          pSuccessBanner.classList.remove('hidden');
+          showToast('ส่งเกียรติบัตรเข้าอีเมลเรียบร้อยแล้ว!', 'success');
+        } catch (err) {
+          console.error(err);
+          showToast(`ส่งอีเมลไม่สำเร็จ: ${err.message} (สามารถกดปุ่มดาวน์โหลดด้านล่างแทนได้)`, 'error');
+        } finally {
+          btnSubmitCert.disabled = false;
+          btnSubmitCertText.textContent = 'ส่งเกียรติบัตรเข้าอีเมล';
+        }
+      });
+
+      // ดาวน์โหลด PNG ลงเครื่องทันที
+      btnDownloadPng.addEventListener('click', () => {
+        drawParticipantCertificate();
+        const firstVal = Object.values(formValues)[0] || 'Certificate';
+        const a = document.createElement('a');
+        a.href = previewCanvas.toDataURL('image/png');
+        a.download = `เกียรติบัตร_${firstVal.replace(/\s+/g, '_')}.png`;
+        a.click();
+      });
+
+      // ดาวน์โหลด PDF ลงเครื่องทันที
+      btnDownloadPdf.addEventListener('click', () => {
+        drawParticipantCertificate();
+        const { jsPDF } = window.jspdf;
+        const w = previewCanvas.width;
+        const h = previewCanvas.height;
+        const orientation = w >= h ? 'landscape' : 'portrait';
+        const pdf = new jsPDF({ orientation, unit: 'px', format: [w, h], hotfixes: ['px_scaling'] });
+        pdf.addImage(previewCanvas.toDataURL('image/jpeg', 0.95), 'JPEG', 0, 0, w, h, undefined, 'FAST');
+        const firstVal = Object.values(formValues)[0] || 'Certificate';
+        pdf.save(`เกียรติบัตร_${firstVal.replace(/\s+/g, '_')}.pdf`);
+      });
+    }
+  </script>
+</body>
+</html>
