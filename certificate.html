@@ -1462,22 +1462,31 @@
         });
       }
 
-      // ส่งเกียรติบัตรเข้าอีเมล
+      // ส่งเกียรติบัตรเข้าอีเมล (แบบไฟล์ PDF)
       participantForm.addEventListener('submit', async (e) => {
         e.preventDefault();
         const email = pEmailInput.value.trim();
         if (!email) return;
 
         btnSubmitCert.disabled = true;
-        btnSubmitCertText.textContent = 'กำลังสร้างและส่งเกียรติบัตรเข้าอีเมล...';
+        btnSubmitCertText.textContent = 'กำลังสร้างไฟล์ PDF และส่งเข้าอีเมล...';
         pSuccessBanner.classList.add('hidden');
 
         try {
           drawParticipantCertificate();
-          const dataUrl = previewCanvas.toDataURL('image/png');
-          const imageBase64 = dataUrl.split(',')[1];
+
+          // สร้างไฟล์ PDF ด้วย jsPDF
+          const { jsPDF } = window.jspdf;
+          const w = previewCanvas.width;
+          const h = previewCanvas.height;
+          const orientation = w >= h ? 'landscape' : 'portrait';
+          const pdf = new jsPDF({ orientation, unit: 'px', format: [w, h], hotfixes: ['px_scaling'] });
+          pdf.addImage(previewCanvas.toDataURL('image/jpeg', 0.92), 'JPEG', 0, 0, w, h, undefined, 'FAST');
+
+          // แปลง PDF เป็น Base64
+          const pdfBase64 = pdf.output('datauristring').split(',')[1];
           const firstVal = Object.values(formValues)[0] || 'Certificate';
-          const fileName = `เกียรติบัตร_${firstVal.replace(/\s+/g, '_')}.png`;
+          const fileName = `เกียรติบัตร_${firstVal.replace(/\s+/g, '_')}.pdf`;
 
           const res = await fetch(getApiUrl(), {
             method: 'POST',
@@ -1488,7 +1497,8 @@
               eventName: eventData.eventName,
               email,
               formData: formValues,
-              imageBase64,
+              imageBase64: pdfBase64,
+              mimeType: 'application/pdf',
               fileName
             })
           });
@@ -1499,7 +1509,7 @@
           }
 
           pSuccessBanner.classList.remove('hidden');
-          showToast('ส่งเกียรติบัตรเข้าอีเมลเรียบร้อยแล้ว!', 'success');
+          showToast('ส่งเกียรติบัตร (PDF) เข้าอีเมลเรียบร้อยแล้ว!', 'success');
         } catch (err) {
           console.error(err);
           showToast(`ส่งอีเมลไม่สำเร็จ: ${err.message} (สามารถกดปุ่มดาวน์โหลดด้านล่างแทนได้)`, 'error');
