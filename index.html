@@ -257,84 +257,90 @@
         </section>
 
         <!-- 3. แผงปรับแต่งรูปแบบข้อความที่กำลังเลือก -->
-        <section id="fieldSettingsSection" class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-5 hidden">
-          <div class="flex items-center justify-between mb-3">
-            <h2 class="font-semibold text-slate-900 text-sm">ปรับแต่งข้อความบนเกียรติบัตร</h2>
-            <span class="text-xs text-slate-400">คลิกที่กล่องข้อความ</span>
-          </div>
+<section id="fieldSettingsSection" class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-5 hidden">
+  <div class="flex items-center justify-between mb-3 gap-2">
+    <h2 class="font-semibold text-slate-900 text-sm">ปรับแต่งข้อความบนเกียรติบัตร</h2>
+    <!-- ตัวเลือกใช้กับทุกกล่อง -->
+    <label class="inline-flex items-center gap-1.5 text-xs font-medium text-blue-700 bg-blue-50 hover:bg-blue-100 border border-blue-200 px-2.5 py-1 rounded-lg cursor-pointer select-none transition">
+      <input id="chkApplyAllFields" type="checkbox" class="w-3.5 h-3.5 rounded text-blue-600 focus:ring-blue-500" />
+      <span>ใช้กับทุกกล่อง</span>
+    </label>
+  </div>
 
-          <div id="fieldChipList" class="flex flex-wrap gap-1.5 mb-3"></div>
+  <div id="fieldChipList" class="flex flex-wrap gap-1.5 mb-3"></div>
 
-          <div id="activeFieldEditor" class="bg-slate-50 rounded-xl p-3.5 border border-slate-200 space-y-3 hidden">
-            <div class="flex items-center justify-between border-b border-slate-200 pb-2">
-              <span class="text-xs font-semibold text-blue-700">กำลังแต่ง: <span id="editingFieldName" class="text-slate-900"></span></span>
-              <button id="btnCenterX" type="button" class="text-xs px-2.5 py-1 rounded-lg bg-white border border-slate-300 hover:bg-blue-50 text-slate-700 transition font-medium">
-                จัดกึ่งกลางภาพ
-              </button>
-            </div>
+  <div id="activeFieldEditor" class="bg-slate-50 rounded-xl p-3.5 border border-slate-200 space-y-3 hidden">
+    <div class="flex items-center justify-between border-b border-slate-200 pb-2 gap-2">
+      <span class="text-xs font-semibold text-blue-700">
+        กำลังแต่ง: <span id="editingFieldName" class="text-slate-900"></span>
+      </span>
+      <button id="btnCenterX" type="button" class="text-xs px-2.5 py-1 rounded-lg bg-white border border-slate-300 hover:bg-blue-50 text-slate-700 transition font-medium shrink-0">
+        จัดกึ่งกลางภาพ
+      </button>
+    </div>
 
-            <div class="grid grid-cols-12 gap-2">
-              <div class="col-span-8">
-                <label class="block text-xs text-slate-500 mb-1">ฟอนต์ภาษาไทย</label>
-                <select id="inputFontFamily" class="w-full text-sm rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-blue-500">
-                  <optgroup label="ฟอนต์มาตรฐาน">
-                    <option value="Sarabun">Sarabun (สารบรรณ)</option>
-                    <option value="Prompt">Prompt (พร้อมท์)</option>
-                    <option value="Kanit">Kanit (คณิต)</option>
-                    <option value="Charm">Charm (ตัวเขียน)</option>
-                    <option value="Mali">Mali (มะลิ)</option>
-                  </optgroup>
-                  <optgroup label="ฟอนต์ลายไทย / ทางการสวยงาม">
-                    <option value="Srisakdi" style="font-family: 'Srisakdi', cursive;">ศรีศักดิ์ (Srisakdi - ลายไทยโบราณ)</option>
-                    <option value="Charmonman" style="font-family: 'Charmonman', cursive;">ชามอนแมน (Charmonman - อาลักษณ์)</option>
-                    <option value="Chonburi" style="font-family: 'Chonburi', serif;">ชลบุรี (Chonburi - ไทยประยุกต์หนา)</option>
-                    <option value="Pattaya" style="font-family: 'Pattaya', sans-serif;">พัทยา (Pattaya - พู่กันไทย)</option>
-                    <option value="Maitree" style="font-family: 'Maitree', serif;">ไมตรี (Maitree - ทางการมีหัว)</option>
-                    <option value="Niramit" style="font-family: 'Niramit', sans-serif;">นิรมิต (Niramit - อ่อนช้อย)</option>
-                  </optgroup>
-                </select>
-              </div>
-              <div class="col-span-4">
-                <label class="block text-xs text-slate-500 mb-1">ขนาด (px)</label>
-                <input id="inputFontSize" type="number" min="12" max="260" step="2" class="w-full text-sm rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-blue-500" />
-              </div>
-            </div>
+    <div class="grid grid-cols-12 gap-2">
+      <div class="col-span-8">
+        <label class="block text-xs text-slate-500 mb-1">ฟอนต์ภาษาไทย</label>
+        <select id="inputFontFamily" class="w-full text-sm rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-blue-500">
+          <optgroup label="ฟอนต์มาตรฐาน">
+            <option value="Sarabun">Sarabun (สารบรรณ)</option>
+            <option value="Prompt">Prompt (พร้อมท์)</option>
+            <option value="Kanit">Kanit (คณิต)</option>
+            <option value="Charm">Charm (ตัวเขียน)</option>
+            <option value="Mali">Mali (มะลิ)</option>
+          </optgroup>
+          <optgroup label="ฟอนต์ลายไทย / ทางการสวยงาม">
+            <option value="Srisakdi" style="font-family: 'Srisakdi', cursive;">ศรีศักดิ์ (Srisakdi - ลายไทยโบราณ)</option>
+            <option value="Charmonman" style="font-family: 'Charmonman', cursive;">ชามอนแมน (Charmonman - อาลักษณ์)</option>
+            <option value="Chonburi" style="font-family: 'Chonburi', serif;">ชลบุรี (Chonburi - ไทยประยุกต์หนา)</option>
+            <option value="Pattaya" style="font-family: 'Pattaya', sans-serif;">พัทยา (Pattaya - พู่กันไทย)</option>
+            <option value="Maitree" style="font-family: 'Maitree', serif;">ไมตรี (Maitree - ทางการมีหัว)</option>
+            <option value="Niramit" style="font-family: 'Niramit', sans-serif;">นิรมิต (Niramit - อ่อนช้อย)</option>
+          </optgroup>
+        </select>
+      </div>
+      <div class="col-span-4">
+        <label class="block text-xs text-slate-500 mb-1">ขนาด (px)</label>
+        <input id="inputFontSize" type="number" min="12" max="260" step="2" class="w-full text-sm rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+      </div>
+    </div>
 
-            <div class="grid grid-cols-12 gap-2 items-end">
-              <div class="col-span-3">
-                <label class="block text-xs text-slate-500 mb-1">สีตัวอักษร</label>
-                <input id="inputColor" type="color" class="w-full h-9 rounded-lg border border-slate-300 bg-white p-0.5 cursor-pointer" />
-              </div>
-              <div class="col-span-3">
-                <label class="block text-xs text-slate-500 mb-1">ตัวหนา</label>
-                <button id="btnBold" type="button" class="w-full h-9 rounded-lg border border-slate-300 bg-white font-bold text-sm hover:bg-slate-100 transition">B</button>
-              </div>
-              <div class="col-span-6">
-                <label class="block text-xs text-slate-500 mb-1">จัดตำแหน่ง</label>
-                <div class="flex gap-1">
-                  <button data-align="left" type="button" class="btn-align flex-1 h-9 rounded-lg border border-slate-300 bg-white text-xs hover:bg-slate-100 transition">ซ้าย</button>
-                  <button data-align="center" type="button" class="btn-align flex-1 h-9 rounded-lg border border-slate-300 bg-white text-xs hover:bg-slate-100 transition">กลาง</button>
-                  <button data-align="right" type="button" class="btn-align flex-1 h-9 rounded-lg border border-slate-300 bg-white text-xs hover:bg-slate-100 transition">ขวา</button>
-                </div>
-              </div>
-            </div>
+    <div class="grid grid-cols-12 gap-2 items-end">
+      <div class="col-span-3">
+        <label class="block text-xs text-slate-500 mb-1">สีตัวอักษร</label>
+        <input id="inputColor" type="color" class="w-full h-9 rounded-lg border border-slate-300 bg-white p-0.5 cursor-pointer" />
+      </div>
+      <div class="col-span-3">
+        <label class="block text-xs text-slate-500 mb-1">ตัวหนา</label>
+        <button id="btnBold" type="button" class="w-full h-9 rounded-lg border border-slate-300 bg-white font-bold text-sm hover:bg-slate-100 transition">B</button>
+      </div>
+      <div class="col-span-6">
+        <label class="block text-xs text-slate-500 mb-1">จัดตำแหน่ง</label>
+        <div class="flex gap-1">
+          <button data-align="left" type="button" class="btn-align flex-1 h-9 rounded-lg border border-slate-300 bg-white text-xs hover:bg-slate-100 transition">ซ้าย</button>
+          <button data-align="center" type="button" class="btn-align flex-1 h-9 rounded-lg border border-slate-300 bg-white text-xs hover:bg-slate-100 transition">กลาง</button>
+          <button data-align="right" type="button" class="btn-align flex-1 h-9 rounded-lg border border-slate-300 bg-white text-xs hover:bg-slate-100 transition">ขวา</button>
+        </div>
+      </div>
+    </div>
 
-            <!-- ตัวอย่างสีแนะนำ & สีที่ใช้ล่าสุด -->
-            <div class="pt-2.5 border-t border-slate-200 space-y-2.5">
-              <div>
-                <span class="block text-[11px] font-medium text-slate-500 mb-1.5">สีแนะนำสำหรับเกียรติบัตร</span>
-                <div id="presetColorsBox" class="flex flex-wrap gap-1.5"></div>
-              </div>
-              <div id="recentColorsWrapper" class="hidden">
-                <div class="flex items-center justify-between mb-1.5">
-                  <span class="text-[11px] font-medium text-slate-500">สีที่ใช้ล่าสุด</span>
-                  <button id="btnClearRecentColors" type="button" class="text-[10px] text-slate-400 hover:text-rose-500 transition">ล้างประวัติสี</button>
-                </div>
-                <div id="recentColorsBox" class="flex flex-wrap gap-1.5"></div>
-              </div>
-            </div>
-          </div>
-        </section>
+    <!-- ตัวอย่างสีแนะนำ & สีที่ใช้ล่าสุด -->
+    <div class="pt-2.5 border-t border-slate-200 space-y-2.5">
+      <div>
+        <span class="block text-[11px] font-medium text-slate-500 mb-1.5">สีแนะนำสำหรับเกียรติบัตร</span>
+        <div id="presetColorsBox" class="flex flex-wrap gap-1.5"></div>
+      </div>
+      <div id="recentColorsWrapper" class="hidden">
+        <div class="flex items-center justify-between mb-1.5">
+          <span class="text-[11px] font-medium text-slate-500">สีที่ใช้ล่าสุด</span>
+          <button id="btnClearRecentColors" type="button" class="text-[10px] text-slate-400 hover:text-rose-500 transition">ล้างประวัติสี</button>
+        </div>
+        <div id="recentColorsBox" class="flex flex-wrap gap-1.5"></div>
+      </div>
+    </div>
+  </div>
+</section>
 
       </aside>
 
@@ -1009,6 +1015,22 @@
         });
       }
 
+      const chkApplyAllFields = document.getElementById('chkApplyAllFields');
+
+      function getTargetFields() {
+        if (chkApplyAllFields && chkApplyAllFields.checked) {
+          return getCurrentFields();
+        }
+        const active = getActiveField();
+        return active ? [active] : [];
+      }
+
+      if (chkApplyAllFields) {
+        chkApplyAllFields.addEventListener('change', () => {
+          syncEditorInputs();
+        });
+      }
+
       function syncEditorInputs() {
         const f = getActiveField();
         if (!f) {
@@ -1016,7 +1038,9 @@
           return;
         }
         activeFieldEditor.classList.remove('hidden');
-        editingFieldName.textContent = f.key;
+        editingFieldName.textContent = (chkApplyAllFields && chkApplyAllFields.checked)
+          ? `ทุกกล่อง (${getCurrentFields().length} กล่อง)`
+          : f.key;
         inputFontFamily.value = f.fontFamily;
         inputFontSize.value = f.fontSize;
         inputColor.value = f.color;
@@ -1031,8 +1055,20 @@
         });
       }
 
-      inputFontFamily.addEventListener('change', (e) => { const f = getActiveField(); if (f) { f.fontFamily = e.target.value; renderOverlayFields(); } });
-      inputFontSize.addEventListener('input', (e) => { const f = getActiveField(); const v = parseInt(e.target.value, 10); if (f && v >= 10) { f.fontSize = v; renderOverlayFields(); } });
+      inputFontFamily.addEventListener('change', (e) => {
+        const targets = getTargetFields();
+        if (!targets.length) return;
+        targets.forEach((f) => { f.fontFamily = e.target.value; });
+        renderOverlayFields();
+      });
+
+      inputFontSize.addEventListener('input', (e) => {
+        const v = parseInt(e.target.value, 10);
+        const targets = getTargetFields();
+        if (!targets.length || !(v >= 10)) return;
+        targets.forEach((f) => { f.fontSize = v; });
+        renderOverlayFields();
+      });
 
       // =====================================================================
       // ระบบสีแนะนำ (Preset) และบันทึกสีที่ใช้ล่าสุด (Recent Colors)
@@ -1076,9 +1112,9 @@
       }
 
       function applyFieldColor(hex, shouldSave = true) {
-        const f = getActiveField();
-        if (!f) return;
-        f.color = hex;
+        const targets = getTargetFields();
+        if (!targets.length) return;
+        targets.forEach((f) => { f.color = hex; });
         inputColor.value = hex;
         renderOverlayFields();
         if (shouldSave) saveRecentColor(hex);
@@ -1120,23 +1156,40 @@
 
       renderColorSwatches();
 
-      btnBold.addEventListener('click', () => { const f = getActiveField(); if (f) { f.bold = !f.bold; syncEditorInputs(); renderOverlayFields(); } });
+      btnBold.addEventListener('click', () => {
+        const active = getActiveField();
+        const targets = getTargetFields();
+        if (!active || !targets.length) return;
+        const nextBold = !active.bold;
+        targets.forEach((f) => { f.bold = nextBold; });
+        syncEditorInputs();
+        renderOverlayFields();
+      });
+
       alignButtons.forEach((btn) => {
         btn.addEventListener('click', () => {
-          const f = getActiveField();
-          if (f) {
-            f.align = btn.dataset.align;
-            if (f.align === 'left') f.xPercent = 10;       // ชิดซ้าย (เว้นขอบ 10%)
-            else if (f.align === 'center') f.xPercent = 50; // กึ่งกลางภาพ
-            else if (f.align === 'right') f.xPercent = 90;  // ชิดขวา (เว้นขอบ 10%)
-            syncEditorInputs();
-            renderOverlayFields();
-          }
+          const targets = getTargetFields();
+          if (!targets.length) return;
+          const align = btn.dataset.align;
+          const xPercent = align === 'left' ? 10 : align === 'right' ? 90 : 50;
+          targets.forEach((f) => {
+            f.align = align;
+            f.xPercent = xPercent;
+          });
+          syncEditorInputs();
+          renderOverlayFields();
         });
       });
+
       btnCenterX.addEventListener('click', () => {
-        const f = getActiveField();
-        if (f) { f.xPercent = 50; f.align = 'center'; syncEditorInputs(); renderOverlayFields(); }
+        const targets = getTargetFields();
+        if (!targets.length) return;
+        targets.forEach((f) => {
+          f.xPercent = 50;
+          f.align = 'center';
+        });
+        syncEditorInputs();
+        renderOverlayFields();
       });
 
       // แสดงกล่องข้อความบนภาพและลากวาง
