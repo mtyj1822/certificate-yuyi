@@ -46,7 +46,7 @@
       </div>
     </div>
 
-    <span class="text-xs text-slate-400 hidden sm:inline">ใช้งานฟรี 100% • By Max</span>
+    <span class="text-xs text-slate-400 hidden sm:inline">ใช้งานฟรี 100% • By Max • <span id="appVersionText"></span></span>
   </header>
 
   <!-- พื้นที่หลัก (Sidebar + Content) -->
@@ -154,7 +154,8 @@
 
     let isSidebarOpen = true;
 
-    const APP_VERSION = '07122026001'; // เวลาอัปเดตไฟล์ใหม่ ค่อยเปลี่ยนเป็น '3', '4' หรือวันที่ เช่น '20261207'
+    const APP_VERSION = '1.0'; // เวลาอัปเดตไฟล์ใหม่ ค่อยเปลี่ยนเป็น '3', '4' หรือวันที่ เช่น '20261207'
+    document.getElementById('appVersionText').textContent = `v${APP_VERSION}`;
 
     const PAGES = {
       home: { title: 'หน้าแรก • ยินดีต้อนรับ', url: '' },
