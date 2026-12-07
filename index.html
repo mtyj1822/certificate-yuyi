@@ -125,7 +125,7 @@
           <div onclick="openPage('badge')" class="cursor-pointer group bg-white rounded-2xl border border-slate-200 p-6 shadow-xs hover:shadow-md hover:border-indigo-400 transition flex flex-col justify-between">
             <div>
               <div class="w-12 h-12 rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center text-2xl mb-4 group-hover:scale-110 transition">🪪</div>
-              <h2 class="text-lg font-bold text-slate-900 group-hover:text-indigo-600 transition">ระบบสร้างป้ายชื่อลงกระดาษ A4_1</h2>
+              <h2 class="text-lg font-bold text-slate-900 group-hover:text-indigo-600 transition">ระบบสร้างป้ายชื่อลงกระดาษ A4</h2>
               <p class="text-xs sm:text-sm text-slate-500 mt-2 leading-relaxed">
                 จัดเรียงป้ายชื่อขนาดบัตรเครดิต (10 ใบ/แผ่น A4) อัตโนมัติจากไฟล์ Excel มีหน้าพรีวิวจำลองกระดาษ A4 และตีเส้นประสำหรับตัดให้เรียบร้อย
               </p>
@@ -154,13 +154,13 @@
 
     let isSidebarOpen = true;
 
-    const APP_VERSION = '1.1'; // เวลาอัปเดตไฟล์ใหม่ ค่อยเปลี่ยนเป็น '3', '4' หรือวันที่ เช่น '20261207'
+    const APP_VERSION = '1.2'; // เวลาอัปเดตไฟล์ใหม่ ค่อยเปลี่ยนเป็น '3', '4' หรือวันที่ เช่น '20261207'
     document.getElementById('appVersionText').textContent = `v${APP_VERSION}`;
 
     const PAGES = {
       home: { title: 'หน้าแรก • ยินดีต้อนรับ', url: '' },
-      certificate: { title: 'ระบบออกเกียรติบัตรอัตโนมัติ', url: `certificate.html?v=${APP_VERSION}` },
-      badge: { title: 'ระบบสร้างป้ายชื่ออัตโนมัติ (A4)_2', url: `badge.html?v=${APP_VERSION}` }
+      certificate: { title: 'ระบบสร้างเกียรติบัตร', url: `certificate.html?v=${APP_VERSION}` },
+      badge: { title: 'ระบบสร้างป้ายชื่อ', url: `badge.html?v=${APP_VERSION}` }
     };
 
     function applySidebarState() {
