@@ -1021,7 +1021,17 @@
       inputColor.addEventListener('input', (e) => { const f = getActiveField(); if (f) { f.color = e.target.value; renderOverlayFields(); } });
       btnBold.addEventListener('click', () => { const f = getActiveField(); if (f) { f.bold = !f.bold; syncEditorInputs(); renderOverlayFields(); } });
       alignButtons.forEach((btn) => {
-        btn.addEventListener('click', () => { const f = getActiveField(); if (f) { f.align = btn.dataset.align; syncEditorInputs(); renderOverlayFields(); } });
+        btn.addEventListener('click', () => {
+          const f = getActiveField();
+          if (f) {
+            f.align = btn.dataset.align;
+            if (f.align === 'left') f.xPercent = 10;       // ชิดซ้าย (เว้นขอบ 10%)
+            else if (f.align === 'center') f.xPercent = 50; // กึ่งกลางภาพ
+            else if (f.align === 'right') f.xPercent = 90;  // ชิดขวา (เว้นขอบ 10%)
+            syncEditorInputs();
+            renderOverlayFields();
+          }
+        });
       });
       btnCenterX.addEventListener('click', () => {
         const f = getActiveField();
