@@ -108,28 +108,10 @@
             </svg>
             คู่มือการใช้งาน
           </button>
-          <button id="btnToggleGasConfig" type="button" class="text-xs font-medium px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 transition flex items-center gap-1.5">
-            <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
-              <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-            </svg>
-            ตั้งค่าลิงก์ Apps Script
-          </button>
         </div>
       </div>
 
-      <!-- แผงตั้งค่า GAS URL แบบพับเปิดได้ -->
-      <div id="gasConfigPanel" class="hidden border-t border-slate-200 bg-slate-50 px-4 sm:px-6 py-3">
-        <div class="max-w-[1600px] mx-auto flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
-          <label for="inputGasUrl" class="text-xs font-semibold text-slate-600 shrink-0">Web App URL (Apps Script):</label>
-          <input id="inputGasUrl" type="url" placeholder="https://script.google.com/macros/s/...../exec" class="flex-1 text-xs rounded-xl border border-slate-300 bg-white px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500" />
-          <div class="flex gap-2">
-            <button id="btnSaveGasUrl" type="button" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-blue-600 hover:bg-blue-700 text-white transition">บันทึก</button>
-            <button id="btnResetGasUrl" type="button" class="px-3 py-2 rounded-xl text-xs font-medium bg-white border border-slate-300 hover:bg-slate-100 text-slate-600 transition">ล้างค่า</button>
-          </div>
-        </div>
-      </div>
-    </header>
+      </header>
 
     <!-- Main Workspace -->
     <main class="flex-1 max-w-[1600px] w-full mx-auto p-4 sm:p-6 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
@@ -539,11 +521,7 @@
     // =========================================================================
     const GAS_WEB_APP_URL = 'https://script.google.com/macros/s/AKfycbz7u3-3s1QLWccoOCKkWiBz8Sc04yvy8-BwHlr9jhW2oQVM9c41wxJUHWyQ7Dm_dNwlpw/exec';
 
-    const STORAGE_GAS_KEY = 'cert_app_gas_url';
-
     function getApiUrl() {
-      const saved = localStorage.getItem(STORAGE_GAS_KEY);
-      if (saved && saved.trim().startsWith('http')) return saved.trim();
       return GAS_WEB_APP_URL;
     }
 
@@ -627,12 +605,6 @@
       };
 
       // DOM Refs
-      const btnToggleGasConfig = document.getElementById('btnToggleGasConfig');
-      const gasConfigPanel = document.getElementById('gasConfigPanel');
-      const inputGasUrl = document.getElementById('inputGasUrl');
-      const btnSaveGasUrl = document.getElementById('btnSaveGasUrl');
-      const btnResetGasUrl = document.getElementById('btnResetGasUrl');
-
       const bgInput = document.getElementById('bgInput');
       const btnSampleBg = document.getElementById('btnSampleBg');
       const bgStatusBadge = document.getElementById('bgStatusBadge');
@@ -698,24 +670,7 @@
       guideModal.addEventListener('click', (e) => { if (e.target === guideModal) closeGuide(); });
       document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !guideModal.classList.contains('hidden')) closeGuide(); });
 
-      // ตั้งค่า GAS URL
-      inputGasUrl.value = localStorage.getItem(STORAGE_GAS_KEY) || '';
-      btnToggleGasConfig.addEventListener('click', () => gasConfigPanel.classList.toggle('hidden'));
-      btnSaveGasUrl.addEventListener('click', () => {
-        const val = inputGasUrl.value.trim();
-        if (val && !val.startsWith('http')) {
-          showToast('กรุณากรอก URL ที่ขึ้นต้นด้วย https://', 'error');
-          return;
-        }
-        localStorage.setItem(STORAGE_GAS_KEY, val);
-        showToast('บันทึกลิงก์ Apps Script เรียบร้อยแล้ว', 'success');
-        gasConfigPanel.classList.add('hidden');
-      });
-      btnResetGasUrl.addEventListener('click', () => {
-        localStorage.removeItem(STORAGE_GAS_KEY);
-        inputGasUrl.value = '';
-        showToast('ล้างค่าที่บันทึกไว้แล้ว (กลับไปใช้ค่าเริ่มต้นในโค้ด)', 'info');
-      });
+      
 
       function getCurrentFields() {
         return state.mode === 'bulk' ? state.bulkFields : state.qrFields;
@@ -1317,8 +1272,7 @@
           return;
         }
         if (!isApiUrlConfigured()) {
-          showToast('ยังไม่ได้ตั้งค่าลิงก์ Google Apps Script (กดปุ่ม "ตั้งค่าลิงก์ Apps Script" ด้านบน)', 'error');
-          gasConfigPanel.classList.remove('hidden');
+          showToast('ยังไม่ได้ตั้งค่าลิงก์ Google Apps Script (GAS_WEB_APP_URL) ในไฟล์โค้ด', 'error');
           return;
         }
 
