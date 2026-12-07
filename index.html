@@ -275,7 +275,12 @@
 
             <div class="grid grid-cols-12 gap-2">
               <div class="col-span-8">
-                <label class="block text-xs text-slate-500 mb-1">ฟอนต์ภาษาไทย</label>
+                <div class="flex items-center justify-between mb-1">
+                  <label class="text-xs text-slate-500">ฟอนต์ภาษาไทย</label>
+                  <button id="btnApplyFontAll" type="button" class="text-[11px] font-semibold text-blue-600 hover:text-blue-800 hover:underline transition">
+                    ใช้กับทุกกล่อง
+                  </button>
+                </div>
                 <select id="inputFontFamily" class="w-full text-sm rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-blue-500">
                   <optgroup label="ฟอนต์มาตรฐาน">
                     <option value="Sarabun">Sarabun (สารบรรณ)</option>
@@ -1032,6 +1037,16 @@
       }
 
       inputFontFamily.addEventListener('change', (e) => { const f = getActiveField(); if (f) { f.fontFamily = e.target.value; renderOverlayFields(); } });
+      document.getElementById('btnApplyFontAll').addEventListener('click', () => {
+        const f = getActiveField();
+        const fields = getCurrentFields();
+        if (!f || !fields.length) return;
+        fields.forEach((item) => {
+          item.fontFamily = f.fontFamily;
+        });
+        renderOverlayFields();
+        showToast(`ใช้ฟอนต์ "${f.fontFamily}" กับทุกกล่องข้อความแล้ว`, 'success');
+      });
       inputFontSize.addEventListener('input', (e) => { const f = getActiveField(); const v = parseInt(e.target.value, 10); if (f && v >= 10) { f.fontSize = v; renderOverlayFields(); } });
 
       // =====================================================================
