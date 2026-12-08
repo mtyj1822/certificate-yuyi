@@ -1,0 +1,1896 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ระบบสร้างป้ายชื่ออัตโนมัติ (Name Badge Generator A4)</title>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Google Fonts (ฟอนต์ภาษาไทย) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  
+
+  <!-- SheetJS สำหรับอ่านและสร้างไฟล์ Excel/CSV -->
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js"></script>
+
+  <!-- jsPDF สำหรับสร้างไฟล์ PDF -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+
+  <style>
+    body {
+      font-family: 'Prompt', 'Sarabun', sans-serif;
+    }
+
+    /* กล่องข้อความและรูปภาพที่ลากวางได้บนภาพป้ายชื่อ */
+    .draggable-field {
+      position: absolute;
+      cursor: move;
+      user-select: none;
+      touch-action: none;
+      white-space: nowrap;
+      line-height: 1.25;
+      padding: 2px 8px;
+      border: 1.5px dashed transparent;
+      border-radius: 6px;
+      transition: border-color 0.15s ease, background-color 0.15s ease;
+    }
+
+    .draggable-field:hover {
+      border-color: rgba(59, 130, 246, 0.75);
+      background-color: rgba(59, 130, 246, 0.08);
+    }
+
+    .draggable-field.active-field {
+      border-color: #2563eb;
+      background-color: rgba(37, 99, 235, 0.12);
+      box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.18);
+      z-index: 20;
+    }
+
+    /* เส้นไกด์กึ่งกลางแนวตั้ง */
+    #centerGuide {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: 50%;
+      width: 0;
+      border-left: 1.5px dashed #ef4444;
+      pointer-events: none;
+      z-index: 30;
+      display: none;
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col">
+
+  <!-- Toast Notification Container -->
+  <div id="toastContainer" class="fixed top-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full px-4 sm:px-0 pointer-events-none"></div>
+
+  <!-- Header -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-sm">
+    <div class="max-w-[1600px] mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-blue-600 to-indigo-600 text-white flex items-center justify-center shadow-md shrink-0">
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M10 6H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V8a2 2 0 00-2-2h-5m-4 0V5a2 2 0 114 0v1m-4 0a2 2 0 104 0m-5 8a2 2 0 100-4 2 2 0 000 4zm0 0c1.306 0 2.417.835 2.83 2M9 14a3.001 3.001 0 00-2.83 2M15 11h3m-3 4h2" />
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-base sm:text-xl font-bold text-slate-900 leading-tight">สร้างป้ายชื่อ</h1>
+          <p class="text-xs text-slate-500">Excel → PDF ขนาดบัตรเครดิต พร้อมเส้นตารางสำหรับตัด</p>
+        </div>
+      </div>
+
+      <!-- ปุ่มจัดการโปรเจกต์และคู่มือการใช้งาน -->
+      <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+        <span id="autoSaveStatus" class="hidden sm:inline-flex items-center text-[11px] font-medium text-slate-500 bg-slate-100 border border-slate-200 px-2.5 py-1.5 rounded-xl">
+          พร้อมบันทึกอัตโนมัติ
+        </span>
+        <button id="btnSaveProject" type="button" class="text-xs font-semibold px-3 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 transition flex items-center gap-1.5" title="บันทึกไฟล์งานลงเครื่องเพื่อเปิดทำต่อภายหลัง">
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M8 7H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-3m-1 4l-3 3m0 0l-3-3m3 3V4" />
+          </svg>
+          บันทึกงาน
+        </button>
+        <button id="btnLoadProject" type="button" class="text-xs font-semibold px-3 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-200 transition flex items-center gap-1.5" title="เปิดไฟล์งาน (.badge.json) ที่เคยบันทึกไว้">
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+          </svg>
+          เปิดงานเดิม
+        </button>
+        <input id="projectFileInput" type="file" accept=".json,.badge" class="hidden" />
+        <button id="btnResetProject" type="button" class="text-xs font-semibold px-3 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 transition flex items-center gap-1.5" title="ล้างงานที่ทำค้างไว้และเริ่มใหม่">
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+          </svg>
+          เริ่มใหม่
+        </button>
+        <button id="btnOpenGuide" type="button" class="text-xs font-semibold px-3.5 py-2 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 transition flex items-center gap-1.5">
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
+          </svg>
+          คู่มือการใช้งาน
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="flex-1 max-w-[1600px] w-full mx-auto p-4 sm:p-6 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+    <!-- ฝั่งซ้าย: แผงควบคุม (เลื่อนขึ้นลงได้ตามหน้าจอ) -->
+    <aside class="lg:col-span-4 flex flex-col gap-5">
+
+      <!-- 1. แนบภาพพื้นหลังป้ายชื่อ -->
+      <section class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-5">
+        <div class="flex items-center justify-between mb-3">
+          <div class="flex items-center gap-2.5">
+            <span class="w-7 h-7 rounded-lg bg-blue-600 text-white text-sm font-bold flex items-center justify-center">1</span>
+            <h2 class="font-semibold text-slate-900">แนบภาพพื้นหลังป้ายชื่อ</h2>
+          </div>
+          <span id="bgStatusBadge" class="text-xs px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-500">ยังไม่ได้เลือก</span>
+        </div>
+
+        <label id="bgDropZone" for="bgInput" class="block border-2 border-dashed border-slate-300 hover:border-blue-500 hover:bg-blue-50/40 transition rounded-xl p-4 text-center cursor-pointer">
+          <input id="bgInput" type="file" accept="image/png,image/jpeg,image/webp" class="hidden" />
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-8 h-8 mx-auto text-slate-400 mb-1.5 pointer-events-none" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+          </svg>
+          <p class="text-sm font-medium text-slate-700 pointer-events-none">คลิกหรือลากไฟล์ภาพพื้นหลังมาวาง</p>
+          <p class="text-xs text-slate-400 mt-0.5 pointer-events-none">รองรับทั้งแนวนอนและแนวตั้ง (ตรวจจับอัตโนมัติ)</p>
+        </label>
+
+        <div class="mt-3 grid grid-cols-2 gap-2">
+          <button id="btnSampleBgLandscape" type="button" class="py-2 px-3 rounded-xl text-xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 transition">
+            ตัวอย่างแนวนอน
+          </button>
+          <button id="btnSampleBgPortrait" type="button" class="py-2 px-3 rounded-xl text-xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 transition">
+            ตัวอย่างแนวตั้ง
+          </button>
+        </div>
+      </section>
+
+      <!-- 2. แนบไฟล์รายชื่อ Excel / CSV -->
+      <section class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-5 space-y-4">
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-2.5">
+            <span class="w-7 h-7 rounded-lg bg-blue-600 text-white text-sm font-bold flex items-center justify-center">2</span>
+            <h2 class="font-semibold text-slate-900">แนบไฟล์รายชื่อ Excel / CSV</h2>
+          </div>
+          <span id="dataStatusBadge" class="text-xs px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-500">0 รายชื่อ</span>
+        </div>
+
+        <label id="dataDropZone" for="dataInput" class="block border-2 border-dashed border-slate-300 hover:border-blue-500 hover:bg-blue-50/40 transition rounded-xl p-4 text-center cursor-pointer">
+          <input id="dataInput" type="file" accept=".xlsx,.xls,.csv" class="hidden" />
+          <p class="text-sm font-medium text-slate-700 pointer-events-none">คลิกหรือลากไฟล์ .xlsx, .xls, .csv มาวาง</p>
+          <p class="text-xs text-slate-400 mt-0.5 pointer-events-none">แถวแรกเป็นชื่อหัวตาราง (เช่น ชื่อ-นามสกุล, ตำแหน่ง, หน่วยงาน)</p>
+        </label>
+
+        <div class="grid grid-cols-2 gap-2">
+          <button id="btnSampleData" type="button" class="py-2 px-3 rounded-xl text-xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 transition">
+            โหลดข้อมูลตัวอย่าง (12 คน)
+          </button>
+          <button id="btnDownloadSampleExcel" type="button" class="py-2 px-3 rounded-xl text-xs font-medium bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 transition">
+            ดาวน์โหลด .xlsx ตัวอย่าง
+          </button>
+        </div>
+      </section>
+
+      <!-- 3. แผงปรับแต่งรูปแบบข้อความและรูปภาพที่กำลังเลือก -->
+      <section id="fieldSettingsSection" class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-5 hidden">
+        <div class="flex flex-wrap items-center justify-between mb-3 gap-2">
+          <div class="flex items-center gap-2.5">
+            <span class="w-7 h-7 rounded-lg bg-blue-600 text-white text-sm font-bold flex items-center justify-center shrink-0">3</span>
+            <h2 class="font-semibold text-slate-900 text-sm">ปรับแต่งข้อความบนป้ายชื่อ</h2>
+          </div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button id="btnAddCustomText" type="button" class="text-xs font-semibold px-2.5 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 transition">
+              + เพิ่ม Text
+            </button>
+            <button id="btnAddCustomImage" type="button" class="text-xs font-semibold px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 transition">
+              + เพิ่มรูป
+            </button>
+            <input id="customImageInput" type="file" accept="image/png,image/jpeg,image/webp" class="hidden" />
+          </div>
+        </div>
+
+        <div id="fieldChipList" class="flex flex-wrap gap-1.5 mb-3"></div>
+
+        <div id="activeFieldEditor" class="bg-slate-50 rounded-xl p-3.5 border border-slate-200 space-y-3 hidden">
+          <div class="flex items-center justify-between border-b border-slate-200 pb-2">
+            <span class="text-xs font-semibold text-blue-700">กำลังแต่ง: <span id="editingFieldName" class="text-slate-900"></span></span>
+            <button id="btnCenterX" type="button" class="text-xs px-2.5 py-1 rounded-lg bg-white border border-slate-300 hover:bg-blue-50 text-slate-700 transition font-medium">
+              จัดกึ่งกลางภาพ
+            </button>
+          </div>
+
+          <!-- แถบแก้ไข/ลบข้อความ สำหรับกล่องที่เพิ่มเอง -->
+          <div id="customTextRow" class="hidden space-y-1.5">
+            <div class="flex items-center justify-between">
+              <label for="inputCustomTextValue" class="text-xs text-slate-500">ข้อความในกล่องนี้ (แสดงเหมือนกันทุกป้าย)</label>
+              <button id="btnDeleteCustomText" type="button" class="text-[11px] font-semibold text-rose-500 hover:text-rose-700 hover:underline transition">
+                ลบกล่องนี้
+              </button>
+            </div>
+            <input id="inputCustomTextValue" type="text" placeholder="พิมพ์ข้อความที่ต้องการแสดงบนป้ายชื่อ" class="w-full text-sm rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+          </div>
+
+          <!-- แถบปรับขนาด/ลบรูปภาพ สำหรับรูปที่เพิ่มเอง -->
+          <div id="customImageRow" class="hidden space-y-2">
+            <div class="flex items-center justify-between">
+              <label for="inputCustomImageWidth" class="text-xs text-slate-500">
+                ขนาดรูปภาพ (<span id="customImageWidthVal" class="font-semibold text-slate-700">18</span>% ของความกว้างภาพ)
+              </label>
+              <button id="btnDeleteCustomImage" type="button" class="text-[11px] font-semibold text-rose-500 hover:text-rose-700 hover:underline transition">
+                ลบรูปนี้
+              </button>
+            </div>
+            <input id="inputCustomImageWidth" type="range" min="3" max="80" step="1" value="18" class="w-full accent-emerald-600 cursor-pointer" />
+          </div>
+
+          <!-- แผงปรับแต่งรูปแบบข้อความ (ซ่อนเมื่อเลือกรูปภาพ) -->
+          <div id="textStyleControls" class="space-y-3">
+            <div class="grid grid-cols-12 gap-2">
+              <div class="col-span-8">
+                <div class="flex items-center justify-between mb-1">
+                  <label class="text-xs text-slate-500">ฟอนต์ภาษาไทย</label>
+                  <button id="btnApplyFontAll" type="button" class="text-[11px] font-semibold text-blue-600 hover:text-blue-800 hover:underline transition">
+                    ใช้กับทุกกล่องข้อความ
+                  </button>
+                </div>
+                <select id="inputFontFamily" class="w-full text-sm rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-blue-500"></select>
+              </div>
+              <div class="col-span-4">
+                <label class="block text-xs text-slate-500 mb-1">ขนาด (px)</label>
+                <input id="inputFontSize" type="number" min="10" max="200" step="2" class="w-full text-sm rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+              </div>
+            </div>
+
+            <div class="grid grid-cols-12 gap-2 items-end">
+              <div class="col-span-5">
+                <div class="flex items-center justify-between mb-1">
+                  <label class="text-xs text-slate-500">สีตัวอักษร</label>
+                  <button id="btnApplyColorAll" type="button" class="text-[11px] font-semibold text-blue-600 hover:text-blue-800 hover:underline transition">
+                    ใช้กับทุกกล่อง
+                  </button>
+                </div>
+                <input id="inputColor" type="color" class="w-full h-9 rounded-lg border border-slate-300 bg-white p-0.5 cursor-pointer" />
+              </div>
+              <div class="col-span-2">
+                <label class="block text-xs text-slate-500 mb-1">ตัวหนา</label>
+                <button id="btnBold" type="button" class="w-full h-9 rounded-lg border border-slate-300 bg-white font-bold text-sm hover:bg-slate-100 transition">B</button>
+              </div>
+              <div class="col-span-5">
+                <label class="block text-xs text-slate-500 mb-1">จัดตำแหน่ง</label>
+                <div class="flex gap-1">
+                  <button data-align="left" type="button" class="btn-align flex-1 h-9 rounded-lg border border-slate-300 bg-white text-xs hover:bg-slate-100 transition">ซ้าย</button>
+                  <button data-align="center" type="button" class="btn-align flex-1 h-9 rounded-lg border border-slate-300 bg-white text-xs hover:bg-slate-100 transition">กลาง</button>
+                  <button data-align="right" type="button" class="btn-align flex-1 h-9 rounded-lg border border-slate-300 bg-white text-xs hover:bg-slate-100 transition">ขวา</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- ตัวอย่างสีแนะนำ & สีที่ใช้ล่าสุด -->
+            <div class="pt-2.5 border-t border-slate-200 space-y-2.5">
+              <div>
+                <span class="block text-[11px] font-medium text-slate-500 mb-1.5">สีแนะนำ</span>
+                <div id="presetColorsBox" class="flex flex-wrap gap-1.5"></div>
+              </div>
+              <div id="recentColorsWrapper" class="hidden">
+                <div class="flex items-center justify-between mb-1.5">
+                  <span class="text-[11px] font-medium text-slate-500">สีที่ใช้ล่าสุด</span>
+                  <button id="btnClearRecentColors" type="button" class="text-[10px] text-slate-400 hover:text-rose-500 transition">ล้างประวัติสี</button>
+                </div>
+                <div id="recentColorsBox" class="flex flex-wrap gap-1.5"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 4. ตั้งค่าขนาดบัตร & กระดาษ A4 -->
+      <section class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-5 space-y-3.5">
+        <div class="flex items-center gap-2.5">
+          <span class="w-7 h-7 rounded-lg bg-blue-600 text-white text-sm font-bold flex items-center justify-center">4</span>
+          <h2 class="font-semibold text-slate-900">ตั้งค่าขนาดป้าย & การพิมพ์ A4</h2>
+        </div>
+
+        <div>
+          <label for="selectCardPreset" class="block text-xs text-slate-500 mb-1">ขนาดป้ายชื่อ</label>
+          <select id="selectCardPreset" class="w-full text-xs sm:text-sm rounded-lg border border-slate-300 bg-white px-2.5 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500">
+            <option value="85.6x54">ขนาดบัตรเครดิต แนวนอน (85.6 × 54 มม.) — 10 ใบ/A4</option>
+            <option value="54x85.6">ขนาดบัตรเครดิต แนวตั้ง (54 × 85.6 มม.) — 9 ใบ/A4</option>
+            <option value="90x55">ขนาดนามบัตรมาตรฐาน (90 × 55 มม.) — 10 ใบ/A4</option>
+            <option value="custom">กำหนดขนาดเอง (มม.)</option>
+          </select>
+        </div>
+
+        <div class="grid grid-cols-3 gap-2">
+          <div>
+            <label for="inputCardW" class="block text-[11px] text-slate-500 mb-1">กว้าง (มม.)</label>
+            <input id="inputCardW" type="number" step="0.1" min="20" max="200" value="85.6" class="w-full text-xs rounded-lg border border-slate-300 px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+          </div>
+          <div>
+            <label for="inputCardH" class="block text-[11px] text-slate-500 mb-1">สูง (มม.)</label>
+            <input id="inputCardH" type="number" step="0.1" min="20" max="280" value="54" class="w-full text-xs rounded-lg border border-slate-300 px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+          </div>
+          <div>
+            <label for="inputCardGap" class="block text-[11px] text-slate-500 mb-1">ช่องไฟ (มม.)</label>
+            <input id="inputCardGap" type="number" step="1" min="0" max="15" value="0" class="w-full text-xs rounded-lg border border-slate-300 px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+          </div>
+        </div>
+
+        <div class="flex items-center justify-between gap-2 pt-1">
+          <label class="flex items-center gap-2 text-xs text-slate-700 cursor-pointer select-none">
+            <input id="chkCutLines" type="checkbox" checked class="w-4 h-4 rounded text-blue-600 focus:ring-blue-500" />
+            <span>ตีเส้นประตารางสำหรับตัด</span>
+          </label>
+
+          <select id="selectA4Orient" class="text-xs rounded-lg border border-slate-300 bg-white px-2 py-1 focus:outline-none focus:ring-2 focus:ring-blue-500">
+            <option value="portrait">A4 แนวตั้ง</option>
+            <option value="landscape">A4 แนวนอน</option>
+          </select>
+        </div>
+
+        <!-- สรุปจำนวนใบต่อแผ่น -->
+        <div id="layoutSummaryBox" class="bg-blue-50 border border-blue-100 rounded-xl px-3 py-2 text-xs text-blue-800 font-medium">
+          จัดวางได้ 10 ใบ / แผ่น A4 (2 คอลัมน์ × 5 แถว)
+        </div>
+
+        <!-- ปุ่มพรีวิวหน้ากระดาษ A4 -->
+        <button id="btnOpenA4Preview" type="button" disabled class="w-full py-2.5 px-4 rounded-xl font-semibold text-xs sm:text-sm text-blue-700 bg-blue-50 hover:bg-blue-100 border border-blue-200 disabled:bg-slate-100 disabled:text-slate-400 disabled:border-slate-200 disabled:cursor-not-allowed transition flex items-center justify-center gap-2">
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+            <path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+          </svg>
+          ดูตัวอย่างหน้ากระดาษ A4 ก่อนพิมพ์
+        </button>
+
+        <button id="btnGeneratePdf" type="button" disabled class="w-full py-3.5 px-4 rounded-xl font-semibold text-sm text-white bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 disabled:from-slate-300 disabled:to-slate-300 disabled:cursor-not-allowed shadow-md transition flex items-center justify-center gap-2">
+          <span id="btnPdfText">สร้างไฟล์ PDF รวมทุกคน (A4 พร้อมตัด)</span>
+        </button>
+
+        <div id="progressWrapper" class="hidden">
+          <div class="flex justify-between text-xs text-slate-600 mb-1">
+            <span id="progressLabel">กำลังสร้างป้ายชื่อ...</span>
+            <span id="progressPercent" class="font-semibold">0%</span>
+          </div>
+          <div class="w-full bg-slate-200 rounded-full h-2.5 overflow-hidden">
+            <div id="progressBar" class="bg-blue-600 h-2.5 rounded-full transition-all duration-200" style="width: 0%"></div>
+          </div>
+        </div>
+      </section>
+
+    </aside>
+
+    <!-- ฝั่งขวา: พื้นที่พรีวิวและลากวางข้อความ (ค้างอยู่กับที่บนหน้าจอใหญ่) -->
+    <section class="lg:col-span-8 bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-5 flex flex-col lg:sticky lg:top-20 lg:self-start">
+      <div class="flex flex-wrap items-center justify-between gap-3 pb-4 mb-4 border-b border-slate-200">
+        <div>
+          <h2 class="font-semibold text-slate-900">พื้นที่จัดวางข้อความบนป้ายชื่อ (ลากวางได้อิสระ)</h2>
+          <p class="text-xs text-slate-500">ลากกล่องข้อความหรือรูปภาพบนพื้นหลังเพื่อจัดตำแหน่ง ระบบจะดูดเข้าเส้นกึ่งกลางให้อัตโนมัติ</p>
+        </div>
+
+        <!-- ตัวเลื่อนดูรายชื่อ -->
+        <div id="previewNav" class="flex items-center gap-2 hidden">
+          <button id="btnPrevRow" type="button" class="p-2 rounded-lg border border-slate-300 hover:bg-slate-100 text-slate-700 transition" title="คนก่อนหน้า">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" /></svg>
+          </button>
+          <select id="rowSelector" class="text-xs sm:text-sm rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 max-w-[180px] sm:max-w-[240px] focus:outline-none focus:ring-2 focus:ring-blue-500"></select>
+          <button id="btnNextRow" type="button" class="p-2 rounded-lg border border-slate-300 hover:bg-slate-100 text-slate-700 transition" title="คนถัดไป">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" /></svg>
+          </button>
+        </div>
+      </div>
+
+      <div class="flex-1 bg-slate-100 rounded-xl border border-slate-200 p-4 sm:p-8 flex items-center justify-center min-h-[420px] sm:min-h-[540px] overflow-hidden">
+        <div id="emptyPreviewState" class="text-center max-w-md py-10">
+          <div class="w-16 h-16 rounded-2xl bg-white shadow-sm border border-slate-200 flex items-center justify-center mx-auto mb-4 text-slate-400">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-8 h-8" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M10 6H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V8a2 2 0 00-2-2h-5m-4 0V5a2 2 0 114 0v1m-4 0a2 2 0 104 0" />
+            </svg>
+          </div>
+          <h3 class="text-base font-semibold text-slate-700">ยังไม่มีภาพพื้นหลังป้ายชื่อ</h3>
+          <p class="text-xs text-slate-500 mt-1.5 leading-relaxed">
+            เริ่มจากแนบไฟล์ภาพพื้นหลังใน <strong>ขั้นตอนที่ 1</strong> ด้านซ้าย หรือกดปุ่ม <em>"ตัวอย่างแนวนอน / แนวตั้ง"</em> เพื่อทดลองใช้งานได้ทันที
+          </p>
+        </div>
+
+        <div id="previewStage" class="relative shadow-xl rounded-lg overflow-hidden bg-white hidden select-none" style="max-width: 100%;">
+          <img id="bgPreviewImg" alt="ภาพพื้นหลังป้ายชื่อ" class="block max-w-full max-h-[65vh] w-auto h-auto pointer-events-none select-none" />
+          <div id="centerGuide"></div>
+          <div id="overlayLayer" class="absolute inset-0 overflow-hidden"></div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL: พรีวิวจำลองหน้ากระดาษ A4 ก่อนสร้าง PDF -->
+  <!-- ===================================================================== -->
+  <div id="a4PreviewModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/70 backdrop-blur-xs p-3 sm:p-6">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-4xl w-full max-h-[92vh] flex flex-col overflow-hidden">
+      <!-- Header -->
+      <div class="px-5 py-3.5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3 bg-slate-50">
+        <div>
+          <h2 class="text-sm sm:text-base font-bold text-slate-900">ตัวอย่างหน้ากระดาษ A4 ก่อนพิมพ์</h2>
+          <p id="a4PreviewMeta" class="text-xs text-slate-500">สัดส่วนจริงพร้อมเส้นประสำหรับตัด</p>
+        </div>
+
+        <!-- ตัวเลื่อนดูแผ่น A4 -->
+        <div class="flex items-center gap-2">
+          <button id="btnPrevA4Page" type="button" class="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-xs font-medium text-slate-700 disabled:opacity-40 transition">
+            ← แผ่นก่อนหน้า
+          </button>
+          <span id="a4PageIndicator" class="text-xs font-semibold text-slate-700 px-2">แผ่นที่ 1 / 1</span>
+          <button id="btnNextA4Page" type="button" class="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-xs font-medium text-slate-700 disabled:opacity-40 transition">
+            แผ่นถัดไป →
+          </button>
+          <button id="btnCloseA4Preview" type="button" class="ml-2 p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200 transition">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- พื้นที่แสดงแผ่นกระดาษ A4 จำลอง -->
+      <div class="flex-1 overflow-auto bg-slate-200/80 p-4 sm:p-6 flex items-center justify-center">
+        <canvas id="a4PreviewCanvas" class="bg-white shadow-xl border border-slate-300 max-w-full max-h-[68vh] w-auto h-auto rounded-xs"></canvas>
+      </div>
+
+      <!-- Footer -->
+      <div class="px-5 py-3 border-t border-slate-200 bg-slate-50 flex flex-wrap items-center justify-between gap-2">
+        <span class="text-xs text-slate-500">ตรวจสอบตำแหน่งข้อความและเส้นประเรียบร้อยแล้ว กดสร้าง PDF ได้เลย</span>
+        <div class="flex items-center gap-2">
+          <button id="btnCloseA4Footer" type="button" class="px-4 py-2 rounded-xl text-xs font-medium bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 transition">
+            กลับไปแก้ไข
+          </button>
+          <button id="btnGenerateFromPreview" type="button" class="px-5 py-2 rounded-xl text-xs font-semibold bg-blue-600 hover:bg-blue-700 text-white shadow-xs transition">
+            สร้างไฟล์ PDF เลย
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: คู่มือการใช้งาน -->
+  <div id="guideModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-xl w-full max-h-[85vh] flex flex-col overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50">
+        <div class="flex items-center gap-2.5">
+          <span class="w-8 h-8 rounded-lg bg-blue-600 text-white flex items-center justify-center font-bold text-sm">?</span>
+          <div>
+            <h2 class="text-base font-bold text-slate-900">คู่มือการใช้งานระบบสร้างป้ายชื่อ</h2>
+            <p class="text-xs text-slate-500">จัดเรียงลงกระดาษ A4 อัตโนมัติพร้อมเส้นตัด</p>
+          </div>
+        </div>
+        <button id="btnCloseGuide" type="button" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200 transition">
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <div class="p-5 overflow-y-auto space-y-4 text-sm text-slate-700 leading-relaxed">
+        <ol class="list-decimal list-inside space-y-2 text-xs sm:text-sm">
+          <li><strong>แนบภาพพื้นหลังป้ายชื่อ:</strong> อัปโหลดไฟล์รูปป้ายชื่อ (ระบบจะตรวจจับแนวนอนหรือแนวตั้งให้อัตโนมัติ)</li>
+          <li><strong>แนบไฟล์รายชื่อ Excel / CSV:</strong> แถวแรกต้องเป็นชื่อหัวตาราง เช่น <code>ชื่อ-นามสกุล</code>, <code>ตำแหน่ง</code>, <code>หน่วยงาน</code></li>
+          <li><strong>ปรับแต่งข้อความและรูปภาพ:</strong> ลากกล่องข้อความบนภาพด้านขวา ปรับฟอนต์ ขนาด สี ตัวหนา หรือกด <strong>+ เพิ่ม Text</strong> / <strong>+ เพิ่มรูป</strong> (เช่น โลโก้ ลายเซ็น) ได้อิสระ</li>
+          <li><strong>ตั้งค่าการพิมพ์ & สร้าง PDF:</strong> กด <em>"ดูตัวอย่างหน้ากระดาษ A4 ก่อนพิมพ์"</em> เพื่อเช็กผังการวางและเส้นประ จากนั้นกดสร้าง PDF ได้เลย</li>
+        </ol>
+
+        <div class="bg-amber-50 border border-amber-200 rounded-xl p-3.5 text-xs text-amber-900 space-y-1">
+          <p class="font-bold">💡 เคล็ดลับการสั่งพิมพ์:</p>
+          <p>• ตอนกด Print ไฟล์ PDF ให้เลือก Scale เป็น <strong>"Actual Size (100%)"</strong> เพื่อให้ขนาดบัตรออกมาตรงเป๊ะตามมิลลิเมตรที่ตั้งไว้</p>
+          <p>• ตั้งค่า <strong>ช่องไฟ = 0 มม.</strong> จะช่วยให้บัตรชิดกันเป็นตาราง สามารถใช้แท่นตัดกระดาษหรือไม้บรรทัดตัดตรงยาวทีเดียวได้ง่ายมาก</p>
+        </div>
+      </div>
+
+      <div class="px-5 py-3 border-t border-slate-200 bg-slate-50 flex justify-end">
+        <button id="btnCloseGuideFooter" type="button" class="px-5 py-2 rounded-xl text-xs font-semibold bg-blue-600 hover:bg-blue-700 text-white transition">
+          เข้าใจแล้ว เริ่มใช้งานเลย
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Hidden High-Res Export Canvas -->
+  <canvas id="exportCanvas" class="hidden"></canvas>
+
+  <script src="fonts.js"></script>
+  <script>
+    // =========================================================================
+    // ระบบแจ้งเตือน Toast
+    // =========================================================================
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toastContainer');
+      const toast = document.createElement('div');
+      const colors = {
+        success: 'bg-emerald-600 text-white',
+        error: 'bg-rose-600 text-white',
+        info: 'bg-slate-800 text-white'
+      };
+      toast.className = `${colors[type] || colors.info} px-4 py-3 rounded-xl shadow-lg text-sm font-medium pointer-events-auto transition-all duration-300`;
+      toast.textContent = message;
+      container.appendChild(toast);
+      setTimeout(() => {
+        toast.classList.add('opacity-0', '-translate-y-2');
+        setTimeout(() => toast.remove(), 300);
+      }, 3600);
+    }
+
+    // =========================================================================
+    // ระบบฐานข้อมูล IndexedDB สำหรับ Auto-Save (รองรับไฟล์ภาพขนาดใหญ่)
+    // =========================================================================
+    const IDB_NAME = 'SchoolCertAppDB';
+    const IDB_STORE = 'drafts';
+    const IDB_KEY = 'badge_latest_draft';
+
+    function openDraftDB() {
+      return new Promise((resolve, reject) => {
+        const req = indexedDB.open(IDB_NAME, 1);
+        req.onupgradeneeded = (e) => {
+          const db = e.target.result;
+          if (!db.objectStoreNames.contains(IDB_STORE)) {
+            db.createObjectStore(IDB_STORE);
+          }
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    async function saveDraftToIDB(data) {
+      const db = await openDraftDB();
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(IDB_STORE, 'readwrite');
+        tx.objectStore(IDB_STORE).put(data, IDB_KEY);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      });
+    }
+
+    async function loadDraftFromIDB() {
+      const db = await openDraftDB();
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(IDB_STORE, 'readonly');
+        const req = tx.objectStore(IDB_STORE).get(IDB_KEY);
+        req.onsuccess = () => resolve(req.result || null);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    async function clearDraftFromIDB() {
+      const db = await openDraftDB();
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(IDB_STORE, 'readwrite');
+        tx.objectStore(IDB_STORE).delete(IDB_KEY);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      });
+    }
+
+    // =========================================================================
+    // STATE & DOM REFERENCES
+    // =========================================================================
+    const state = {
+      bgImage: null,
+      bgDataUrl: null,
+      naturalWidth: 0,
+      naturalHeight: 0,
+      rows: [],
+      headers: [],
+      fields: [],
+      currentRowIndex: 0,
+      activeFieldKey: null,
+      previewA4Page: 0,
+      isBusy: false
+    };
+
+    const bgInput = document.getElementById('bgInput');
+    const btnSampleBgLandscape = document.getElementById('btnSampleBgLandscape');
+    const btnSampleBgPortrait = document.getElementById('btnSampleBgPortrait');
+    const bgStatusBadge = document.getElementById('bgStatusBadge');
+
+    const dataInput = document.getElementById('dataInput');
+    const btnSampleData = document.getElementById('btnSampleData');
+    const btnDownloadSampleExcel = document.getElementById('btnDownloadSampleExcel');
+    const dataStatusBadge = document.getElementById('dataStatusBadge');
+
+    const selectCardPreset = document.getElementById('selectCardPreset');
+    const inputCardW = document.getElementById('inputCardW');
+    const inputCardH = document.getElementById('inputCardH');
+    const inputCardGap = document.getElementById('inputCardGap');
+    const chkCutLines = document.getElementById('chkCutLines');
+    const selectA4Orient = document.getElementById('selectA4Orient');
+    const layoutSummaryBox = document.getElementById('layoutSummaryBox');
+
+    const btnOpenA4Preview = document.getElementById('btnOpenA4Preview');
+    const btnGeneratePdf = document.getElementById('btnGeneratePdf');
+    const btnPdfText = document.getElementById('btnPdfText');
+    const progressWrapper = document.getElementById('progressWrapper');
+    const progressLabel = document.getElementById('progressLabel');
+    const progressPercent = document.getElementById('progressPercent');
+    const progressBar = document.getElementById('progressBar');
+
+    // A4 Preview Modal Refs
+    const a4PreviewModal = document.getElementById('a4PreviewModal');
+    const a4PreviewCanvas = document.getElementById('a4PreviewCanvas');
+    const a4PreviewMeta = document.getElementById('a4PreviewMeta');
+    const a4PageIndicator = document.getElementById('a4PageIndicator');
+    const btnPrevA4Page = document.getElementById('btnPrevA4Page');
+    const btnNextA4Page = document.getElementById('btnNextA4Page');
+    const btnCloseA4Preview = document.getElementById('btnCloseA4Preview');
+    const btnCloseA4Footer = document.getElementById('btnCloseA4Footer');
+    const btnGenerateFromPreview = document.getElementById('btnGenerateFromPreview');
+
+    const fieldSettingsSection = document.getElementById('fieldSettingsSection');
+    const fieldChipList = document.getElementById('fieldChipList');
+    const activeFieldEditor = document.getElementById('activeFieldEditor');
+    const editingFieldName = document.getElementById('editingFieldName');
+    const btnCenterX = document.getElementById('btnCenterX');
+
+    // Custom Text Refs
+    const btnAddCustomText = document.getElementById('btnAddCustomText');
+    const customTextRow = document.getElementById('customTextRow');
+    const inputCustomTextValue = document.getElementById('inputCustomTextValue');
+    const btnDeleteCustomText = document.getElementById('btnDeleteCustomText');
+    let customTextCounter = 1;
+
+    // Custom Image Refs
+    const btnAddCustomImage = document.getElementById('btnAddCustomImage');
+    const customImageInput = document.getElementById('customImageInput');
+    const customImageRow = document.getElementById('customImageRow');
+    const inputCustomImageWidth = document.getElementById('inputCustomImageWidth');
+    const customImageWidthVal = document.getElementById('customImageWidthVal');
+    const btnDeleteCustomImage = document.getElementById('btnDeleteCustomImage');
+    const textStyleControls = document.getElementById('textStyleControls');
+    let customImageCounter = 1;
+
+    const inputFontFamily = document.getElementById('inputFontFamily');
+    const inputFontSize = document.getElementById('inputFontSize');
+    const inputColor = document.getElementById('inputColor');
+    const btnBold = document.getElementById('btnBold');
+    const alignButtons = document.querySelectorAll('.btn-align');
+
+    const previewNav = document.getElementById('previewNav');
+    const rowSelector = document.getElementById('rowSelector');
+    const btnPrevRow = document.getElementById('btnPrevRow');
+    const btnNextRow = document.getElementById('btnNextRow');
+    const emptyPreviewState = document.getElementById('emptyPreviewState');
+    const previewStage = document.getElementById('previewStage');
+    const bgPreviewImg = document.getElementById('bgPreviewImg');
+    const overlayLayer = document.getElementById('overlayLayer');
+    const centerGuide = document.getElementById('centerGuide');
+    const exportCanvas = document.getElementById('exportCanvas');
+
+    // เปิด-ปิด Modal คู่มือ
+    const guideModal = document.getElementById('guideModal');
+    const openGuide = () => { guideModal.classList.remove('hidden'); guideModal.classList.add('flex'); };
+    const closeGuide = () => { guideModal.classList.add('hidden'); guideModal.classList.remove('flex'); };
+    document.getElementById('btnOpenGuide').addEventListener('click', openGuide);
+    document.getElementById('btnCloseGuide').addEventListener('click', closeGuide);
+    document.getElementById('btnCloseGuideFooter').addEventListener('click', closeGuide);
+    guideModal.addEventListener('click', (e) => { if (e.target === guideModal) closeGuide(); });
+
+    const closeA4Preview = () => { a4PreviewModal.classList.add('hidden'); a4PreviewModal.classList.remove('flex'); };
+    btnCloseA4Preview.addEventListener('click', closeA4Preview);
+    btnCloseA4Footer.addEventListener('click', closeA4Preview);
+    a4PreviewModal.addEventListener('click', (e) => { if (e.target === a4PreviewModal) closeA4Preview(); });
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        if (!guideModal.classList.contains('hidden')) closeGuide();
+        if (!a4PreviewModal.classList.contains('hidden')) closeA4Preview();
+      }
+    });
+
+    function getActiveField() {
+      return state.fields.find((f) => f.key === state.activeFieldKey) || null;
+    }
+
+    // =========================================================================
+    // เพิ่มข้อความอิสระ (ไม่ได้ดึงจาก Excel) และเพิ่มรูปภาพ (โลโก้/ลายเซ็น)
+    // =========================================================================
+    btnAddCustomText.addEventListener('click', () => {
+      const newKey = `ข้อความ ${customTextCounter++}`;
+      const baseSize = state.naturalWidth ? Math.round(state.naturalWidth * 0.042) : 34;
+      state.fields.push({
+        key: newKey,
+        isCustomText: true,
+        customText: 'ข้อความใหม่',
+        xPercent: 50,
+        yPercent: 72,
+        fontFamily: 'Prompt',
+        fontSize: baseSize,
+        color: '#1e293b',
+        bold: false,
+        align: 'center'
+      });
+      state.activeFieldKey = newKey;
+      renderFieldChips();
+      syncEditorInputs();
+      renderOverlayFields();
+    });
+
+    inputCustomTextValue.addEventListener('input', (e) => {
+      const f = getActiveField();
+      if (f && f.isCustomText) {
+        f.customText = e.target.value;
+        renderOverlayFields();
+      }
+    });
+
+    btnDeleteCustomText.addEventListener('click', () => {
+      const idx = state.fields.findIndex((f) => f.key === state.activeFieldKey && f.isCustomText);
+      if (idx === -1) return;
+      state.fields.splice(idx, 1);
+      state.activeFieldKey = state.fields[0]?.key || null;
+      renderFieldChips();
+      syncEditorInputs();
+      renderOverlayFields();
+    });
+
+    btnAddCustomImage.addEventListener('click', () => customImageInput.click());
+
+    customImageInput.addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        const img = new Image();
+        img.onload = () => {
+          const newKey = `รูปภาพ ${customImageCounter++}`;
+          state.fields.push({
+            key: newKey,
+            isCustomImage: true,
+            imgObj: img,
+            imageDataUrl: ev.target.result,
+            xPercent: 50,
+            yPercent: 50,
+            widthPercent: 18
+          });
+          state.activeFieldKey = newKey;
+          renderFieldChips();
+          syncEditorInputs();
+          renderOverlayFields();
+          showToast(`เพิ่ม "${newKey}" เรียบร้อยแล้ว`, 'success');
+        };
+        img.onerror = () => showToast('ไม่สามารถอ่านไฟล์รูปภาพนี้ได้', 'error');
+        img.src = ev.target.result;
+      };
+      reader.readAsDataURL(file);
+      e.target.value = '';
+    });
+
+    inputCustomImageWidth.addEventListener('input', (e) => {
+      const f = getActiveField();
+      if (f && f.isCustomImage) {
+        f.widthPercent = parseInt(e.target.value, 10);
+        customImageWidthVal.textContent = f.widthPercent;
+        renderOverlayFields();
+      }
+    });
+
+    btnDeleteCustomImage.addEventListener('click', () => {
+      const idx = state.fields.findIndex((f) => f.key === state.activeFieldKey && f.isCustomImage);
+      if (idx === -1) return;
+      state.fields.splice(idx, 1);
+      state.activeFieldKey = state.fields[0]?.key || null;
+      renderFieldChips();
+      syncEditorInputs();
+      renderOverlayFields();
+    });
+
+    // =========================================================================
+    // คำนวณการจัดวางลงกระดาษ A4 (มม.)
+    // =========================================================================
+    function getA4LayoutConfig() {
+      const orient = selectA4Orient.value; // 'portrait' | 'landscape'
+      const pageW = orient === 'portrait' ? 210 : 297;
+      const pageH = orient === 'portrait' ? 297 : 210;
+      const cardW = Math.max(10, parseFloat(inputCardW.value) || 85.6);
+      const cardH = Math.max(10, parseFloat(inputCardH.value) || 54);
+      const gap = Math.max(0, parseFloat(inputCardGap.value) || 0);
+      const safeMargin = 6; // เว้นขอบกระดาษอย่างน้อยด้านละ 6 มม.
+
+      const usableW = pageW - safeMargin * 2;
+      const usableH = pageH - safeMargin * 2;
+
+      const cols = Math.max(1, Math.floor((usableW + gap) / (cardW + gap)));
+      const rows = Math.max(1, Math.floor((usableH + gap) / (cardH + gap)));
+      const perPage = cols * rows;
+
+      const totalGridW = cols * cardW + (cols - 1) * gap;
+      const totalGridH = rows * cardH + (rows - 1) * gap;
+      const startX = (pageW - totalGridW) / 2;
+      const startY = (pageH - totalGridH) / 2;
+
+      return { orient, pageW, pageH, cardW, cardH, gap, cols, rows, perPage, startX, startY };
+    }
+
+    function updateLayoutSummary() {
+      const cfg = getA4LayoutConfig();
+      const totalPeople = state.rows.length;
+      const totalPages = totalPeople > 0 ? Math.ceil(totalPeople / cfg.perPage) : 0;
+
+      layoutSummaryBox.textContent = totalPeople > 0
+        ? `จัดวางได้ ${cfg.perPage} ใบ / แผ่น A4 (${cfg.cols}×${cfg.rows}) • รวม ${totalPeople} คน = ${totalPages} แผ่น A4`
+        : `จัดวางได้ ${cfg.perPage} ใบ / แผ่น A4 (${cfg.cols} คอลัมน์ × ${cfg.rows} แถว)`;
+
+      updatePdfButtonState();
+    }
+
+    selectCardPreset.addEventListener('change', (e) => {
+      const val = e.target.value;
+      if (val !== 'custom') {
+        const [w, h] = val.split('x');
+        inputCardW.value = w;
+        inputCardH.value = h;
+      }
+      updateLayoutSummary();
+      scheduleAutoSave();
+    });
+
+    [inputCardW, inputCardH].forEach((el) => {
+      el.addEventListener('input', () => {
+        selectCardPreset.value = 'custom';
+        updateLayoutSummary();
+        scheduleAutoSave();
+      });
+    });
+    inputCardGap.addEventListener('input', () => { updateLayoutSummary(); scheduleAutoSave(); });
+    selectA4Orient.addEventListener('change', () => { updateLayoutSummary(); scheduleAutoSave(); });
+    chkCutLines.addEventListener('change', scheduleAutoSave);
+
+    // =========================================================================
+    // ฟังก์ชันวาดป้ายชื่อ 1 ใบลง exportCanvas (ใช้ร่วมกันทั้งพรีวิว A4 และสร้าง PDF)
+    // =========================================================================
+    function renderBadgeToExportCanvas(rowData) {
+      const w = state.naturalWidth;
+      const h = state.naturalHeight;
+      exportCanvas.width = w;
+      exportCanvas.height = h;
+      const ctx = exportCanvas.getContext('2d');
+      ctx.clearRect(0, 0, w, h);
+      ctx.drawImage(state.bgImage, 0, 0, w, h);
+
+      state.fields.forEach((f) => {
+        if (f.isCustomImage && f.imgObj) {
+          const drawW = (f.widthPercent / 100) * w;
+          const drawH = drawW * (f.imgObj.naturalHeight / f.imgObj.naturalWidth);
+          ctx.drawImage(
+            f.imgObj,
+            (f.xPercent / 100) * w - drawW / 2,
+            (f.yPercent / 100) * h - drawH / 2,
+            drawW,
+            drawH
+          );
+          return;
+        }
+        const text = f.isCustomText ? String(f.customText ?? '') : String(rowData[f.key] ?? '');
+        ctx.font = `${f.bold ? '700 ' : '400 '}${f.fontSize}px "${f.fontFamily}", sans-serif`;
+        ctx.fillStyle = f.color;
+        ctx.textAlign = f.align;
+        ctx.textBaseline = 'middle';
+        ctx.fillText(text, (f.xPercent / 100) * w, (f.yPercent / 100) * h);
+      });
+    }
+
+    // =========================================================================
+    // พรีวิวจำลองหน้ากระดาษ A4
+    // =========================================================================
+    async function renderA4PreviewPage(pageIndex) {
+      await document.fonts.ready;
+      const cfg = getA4LayoutConfig();
+      const totalPages = Math.max(1, Math.ceil(state.rows.length / cfg.perPage));
+      state.previewA4Page = Math.max(0, Math.min(pageIndex, totalPages - 1));
+
+      const pxPerMm = 4;
+      a4PreviewCanvas.width = Math.round(cfg.pageW * pxPerMm);
+      a4PreviewCanvas.height = Math.round(cfg.pageH * pxPerMm);
+
+      const ctx = a4PreviewCanvas.getContext('2d');
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, a4PreviewCanvas.width, a4PreviewCanvas.height);
+
+      const startIdx = state.previewA4Page * cfg.perPage;
+      const endIdx = Math.min(startIdx + cfg.perPage, state.rows.length);
+      const drawCutLines = chkCutLines.checked;
+
+      for (let i = startIdx; i < endIdx; i++) {
+        const posInPage = i - startIdx;
+        const col = posInPage % cfg.cols;
+        const rowIdx = Math.floor(posInPage / cfg.cols);
+
+        const x = (cfg.startX + col * (cfg.cardW + cfg.gap)) * pxPerMm;
+        const y = (cfg.startY + rowIdx * (cfg.cardH + cfg.gap)) * pxPerMm;
+        const cw = cfg.cardW * pxPerMm;
+        const ch = cfg.cardH * pxPerMm;
+
+        renderBadgeToExportCanvas(state.rows[i]);
+        ctx.drawImage(exportCanvas, x, y, cw, ch);
+
+        if (drawCutLines) {
+          ctx.save();
+          ctx.strokeStyle = '#94a3b8';
+          ctx.lineWidth = 1.2;
+          ctx.setLineDash([8, 5]);
+          ctx.strokeRect(x, y, cw, ch);
+          ctx.restore();
+        }
+      }
+
+      a4PageIndicator.textContent = `แผ่นที่ ${state.previewA4Page + 1} / ${totalPages}`;
+      a4PreviewMeta.textContent = `A4 ${cfg.orient === 'portrait' ? 'แนวตั้ง' : 'แนวนอน'} • ป้ายขนาด ${cfg.cardW} × ${cfg.cardH} มม. (${endIdx - startIdx} ใบในแผ่นนี้)`;
+      btnPrevA4Page.disabled = state.previewA4Page <= 0;
+      btnNextA4Page.disabled = state.previewA4Page >= totalPages - 1;
+    }
+
+    btnOpenA4Preview.addEventListener('click', async () => {
+      if (!state.bgImage || !state.rows.length) return;
+      a4PreviewModal.classList.remove('hidden');
+      a4PreviewModal.classList.add('flex');
+      await renderA4PreviewPage(0);
+    });
+
+    btnPrevA4Page.addEventListener('click', () => renderA4PreviewPage(state.previewA4Page - 1));
+    btnNextA4Page.addEventListener('click', () => renderA4PreviewPage(state.previewA4Page + 1));
+    btnGenerateFromPreview.addEventListener('click', () => {
+      closeA4Preview();
+      btnGeneratePdf.click();
+    });
+
+    // =========================================================================
+    // โหลดภาพพื้นหลัง + ตรวจจับแนวนอน/แนวตั้งอัตโนมัติ (รองรับลากวาง)
+    // =========================================================================
+    function setupDropZone(dropZoneEl, onFileDrop) {
+      if (!dropZoneEl) return;
+      const activeClasses = ['border-blue-500', 'bg-blue-50', 'ring-2', 'ring-blue-200'];
+
+      ['dragenter', 'dragover'].forEach((evName) => {
+        dropZoneEl.addEventListener(evName, (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          dropZoneEl.classList.remove('border-slate-300');
+          dropZoneEl.classList.add(...activeClasses);
+        });
+      });
+
+      dropZoneEl.addEventListener('dragleave', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        if (e.relatedTarget && dropZoneEl.contains(e.relatedTarget)) return;
+        dropZoneEl.classList.remove(...activeClasses);
+        dropZoneEl.classList.add('border-slate-300');
+      });
+
+      dropZoneEl.addEventListener('drop', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        dropZoneEl.classList.remove(...activeClasses);
+        dropZoneEl.classList.add('border-slate-300');
+        const file = e.dataTransfer?.files?.[0];
+        if (file) onFileDrop(file);
+      });
+    }
+
+    function handleBgFile(file) {
+      if (!file) return;
+      if (!file.type.startsWith('image/') && !/\.(png|jpe?g|webp)$/i.test(file.name)) {
+        showToast('กรุณาใช้ไฟล์รูปภาพ PNG, JPG หรือ WebP เท่านั้น', 'error');
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = (ev) => loadBackgroundImage(ev.target.result, file.name);
+      reader.readAsDataURL(file);
+    }
+
+    bgInput.addEventListener('change', (e) => {
+      handleBgFile(e.target.files[0]);
+      e.target.value = '';
+    });
+    setupDropZone(document.getElementById('bgDropZone'), handleBgFile);
+
+    function loadBackgroundImage(dataUrl, label) {
+      const img = new Image();
+      img.onload = () => {
+        state.bgImage = img;
+        state.bgDataUrl = dataUrl;
+        state.naturalWidth = img.naturalWidth;
+        state.naturalHeight = img.naturalHeight;
+
+        // ตรวจจับแนวนอน / แนวตั้งอัตโนมัติจากสัดส่วนภาพ
+        const isPortrait = img.naturalHeight > img.naturalWidth;
+        if (isPortrait) {
+          selectCardPreset.value = '54x85.6';
+          inputCardW.value = '54';
+          inputCardH.value = '85.6';
+        } else {
+          selectCardPreset.value = '85.6x54';
+          inputCardW.value = '85.6';
+          inputCardH.value = '54';
+        }
+
+        bgPreviewImg.src = dataUrl;
+        emptyPreviewState.classList.add('hidden');
+        previewStage.classList.remove('hidden');
+
+        bgStatusBadge.textContent = `${img.naturalWidth} × ${img.naturalHeight} px (${isPortrait ? 'แนวตั้ง' : 'แนวนอน'})`;
+        bgStatusBadge.className = 'text-xs px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 font-medium';
+
+        renderFieldChips();
+        syncEditorInputs();
+        renderOverlayFields();
+        updateLayoutSummary();
+        showToast(`โหลดภาพ "${label}" — ตั้งค่าเป็น${isPortrait ? 'แนวตั้ง (54×85.6 มม.)' : 'แนวนอน (85.6×54 มม.)'} อัตโนมัติ`, 'success');
+      };
+      img.onerror = () => showToast('ไม่สามารถอ่านไฟล์ภาพนี้ได้', 'error');
+      img.src = dataUrl;
+    }
+
+    // ตัวอย่างป้ายชื่อแนวนอน (856 × 540 px)
+    btnSampleBgLandscape.addEventListener('click', () => {
+      const c = document.createElement('canvas');
+      c.width = 856;
+      c.height = 540;
+      const ctx = c.getContext('2d');
+
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, c.width, c.height);
+
+      const grad = ctx.createLinearGradient(0, 0, c.width, 0);
+      grad.addColorStop(0, '#1e3a8a');
+      grad.addColorStop(1, '#2563eb');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, c.width, 130);
+
+      ctx.fillStyle = '#f59e0b';
+      ctx.fillRect(0, 130, c.width, 10);
+
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '700 34px "Prompt", sans-serif';
+      ctx.fillText('ป้ายชื่อผู้เข้าร่วมอบรม / สัมมนา', c.width / 2, 62);
+      ctx.fillStyle = '#dbeafe';
+      ctx.font = '400 22px "Prompt", sans-serif';
+      ctx.fillText('โครงการพัฒนาทักษะดิจิทัล ประจำปี 2569', c.width / 2, 102);
+
+      ctx.fillStyle = '#f1f5f9';
+      ctx.fillRect(0, c.height - 48, c.width, 48);
+      ctx.fillStyle = '#64748b';
+      ctx.font = '400 18px "Prompt", sans-serif';
+      ctx.fillText('VISITOR / PARTICIPANT PASS', c.width / 2, c.height - 18);
+
+      ctx.strokeStyle = '#cbd5e1';
+      ctx.lineWidth = 4;
+      ctx.strokeRect(2, 2, c.width - 4, c.height - 4);
+
+      loadBackgroundImage(c.toDataURL('image/png'), 'ตัวอย่างป้ายชื่อแนวนอน');
+    });
+
+    // ตัวอย่างป้ายชื่อแนวตั้ง (540 × 856 px)
+    btnSampleBgPortrait.addEventListener('click', () => {
+      const c = document.createElement('canvas');
+      c.width = 540;
+      c.height = 856;
+      const ctx = c.getContext('2d');
+
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, c.width, c.height);
+
+      // แถบหัวด้านบน
+      const grad = ctx.createLinearGradient(0, 0, c.width, 200);
+      grad.addColorStop(0, '#0f172a');
+      grad.addColorStop(1, '#1d4ed8');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, c.width, 210);
+
+      // ช่องเจาะสายคล้องคอจำลอง
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.roundRect(c.width / 2 - 48, 28, 96, 18, 9);
+      ctx.fill();
+
+      // เส้นสีทองคั่น
+      ctx.fillStyle = '#f59e0b';
+      ctx.fillRect(0, 210, c.width, 10);
+
+      // หัวข้อบนแถบสีน้ำเงิน
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '700 32px "Prompt", sans-serif';
+      ctx.fillText('บัตรประจำตัวผู้เข้าร่วม', c.width / 2, 118);
+      ctx.fillStyle = '#bfdbfe';
+      ctx.font = '400 20px "Prompt", sans-serif';
+      ctx.fillText('โครงการอบรมเชิงปฏิบัติการ 2569', c.width / 2, 162);
+
+      // แถบล่าง
+      ctx.fillStyle = '#f1f5f9';
+      ctx.fillRect(0, c.height - 64, c.width, 64);
+      ctx.fillStyle = '#64748b';
+      ctx.font = '600 18px "Prompt", sans-serif';
+      ctx.fillText('PARTICIPANT PASS', c.width / 2, c.height - 26);
+
+      // กรอบบางๆ รอบบัตร
+      ctx.strokeStyle = '#cbd5e1';
+      ctx.lineWidth = 4;
+      ctx.strokeRect(2, 2, c.width - 4, c.height - 4);
+
+      loadBackgroundImage(c.toDataURL('image/png'), 'ตัวอย่างป้ายชื่อแนวตั้ง');
+    });
+
+    // =========================================================================
+    // โหลดไฟล์รายชื่อ Excel / CSV (รองรับลากวาง)
+    // =========================================================================
+    function handleDataFile(file) {
+      if (!file) return;
+      if (!/\.(xlsx|xls|csv)$/i.test(file.name)) {
+        showToast('กรุณาใช้ไฟล์ .xlsx, .xls หรือ .csv เท่านั้น', 'error');
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        try {
+          const wb = XLSX.read(new Uint8Array(ev.target.result), { type: 'array' });
+          const jsonRows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { defval: '' });
+          if (!jsonRows.length) {
+            showToast('ไม่พบข้อมูลรายชื่อในไฟล์นี้', 'error');
+            return;
+          }
+          loadBulkData(jsonRows, file.name);
+        } catch (err) {
+          showToast('อ่านไฟล์ไม่สำเร็จ กรุณาใช้ไฟล์ .xlsx หรือ .csv', 'error');
+        }
+      };
+      reader.readAsArrayBuffer(file);
+    }
+
+    dataInput.addEventListener('change', (e) => {
+      handleDataFile(e.target.files[0]);
+      e.target.value = '';
+    });
+    setupDropZone(document.getElementById('dataDropZone'), handleDataFile);
+
+    function loadBulkData(rows, sourceName) {
+      state.rows = rows;
+      state.headers = Object.keys(rows[0]);
+      state.currentRowIndex = 0;
+
+      const existingCustom = state.fields.filter((f) => f.isCustomText || f.isCustomImage);
+      const baseSize = state.naturalWidth ? Math.round(state.naturalWidth * 0.052) : 44;
+      const excelFields = state.headers.map((header, idx) => ({
+        key: header,
+        xPercent: 50,
+        yPercent: Math.min(46 + idx * 14, 84),
+        fontFamily: 'Prompt',
+        fontSize: idx === 0 ? Math.round(baseSize * 1.1) : Math.round(baseSize * 0.72),
+        color: idx === 0 ? '#1e3a8a' : '#334155',
+        bold: idx === 0,
+        align: 'center'
+      }));
+
+      state.fields = [...excelFields, ...existingCustom];
+      state.activeFieldKey = state.fields[0]?.key || null;
+      dataStatusBadge.textContent = `${rows.length} รายชื่อ`;
+      dataStatusBadge.className = 'text-xs px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 font-medium';
+
+      populateRowSelector();
+      previewNav.classList.remove('hidden');
+      renderFieldChips();
+      syncEditorInputs();
+      renderOverlayFields();
+      updateLayoutSummary();
+      showToast(`โหลดข้อมูลจาก "${sourceName}" จำนวน ${rows.length} รายชื่อ`, 'success');
+    }
+
+    btnSampleData.addEventListener('click', () => {
+      const sampleRows = [
+        { 'ชื่อ-นามสกุล': 'นายสมชาย ใจดี', 'ตำแหน่ง': 'ครูชำนาญการ', 'หน่วยงาน': 'โรงเรียนตัวอย่างวิทยา' },
+        { 'ชื่อ-นามสกุล': 'นางสาวสมหญิง รักเรียน', 'ตำแหน่ง': 'ครูผู้ช่วย', 'หน่วยงาน': 'โรงเรียนตัวอย่างวิทยา' },
+        { 'ชื่อ-นามสกุล': 'นายธนกฤต พัฒนา', 'ตำแหน่ง': 'นักวิชาการศึกษา', 'หน่วยงาน': 'สพป.สมุทรปราการ เขต 2' },
+        { 'ชื่อ-นามสกุล': 'นางพิมพ์ชนก แสนสุข', 'ตำแหน่ง': 'รองผู้อำนวยการ', 'หน่วยงาน': 'โรงเรียนสุขใจวิทยา' },
+        { 'ชื่อ-นามสกุล': 'นายกิตติพงษ์ มั่นคง', 'ตำแหน่ง': 'ครูชำนาญการพิเศษ', 'หน่วยงาน': 'โรงเรียนสุขใจวิทยา' },
+        { 'ชื่อ-นามสกุล': 'นางสาวกานดา สดใส', 'ตำแหน่ง': 'เจ้าหน้าที่ธุรการ', 'หน่วยงาน': 'โรงเรียนตัวอย่างวิทยา' },
+        { 'ชื่อ-นามสกุล': 'นายณัฐพล เก่งกาจ', 'ตำแหน่ง': 'วิทยากร', 'หน่วยงาน': 'ศูนย์เทคโนโลยีการศึกษา' },
+        { 'ชื่อ-นามสกุล': 'นางสาวปิยะดา งามตา', 'ตำแหน่ง': 'ครู', 'หน่วยงาน': 'โรงเรียนบ้านใหม่' },
+        { 'ชื่อ-นามสกุล': 'นายวรพจน์ ศรีสุข', 'ตำแหน่ง': 'ผู้อำนวยการ', 'หน่วยงาน': 'โรงเรียนบ้านใหม่' },
+        { 'ชื่อ-นามสกุล': 'นางสาวอรทัย ใจงาม', 'ตำแหน่ง': 'ครู', 'หน่วยงาน': 'โรงเรียนวัดกลาง' },
+        { 'ชื่อ-นามสกุล': 'นายเอกชัย ชัยชนะ', 'ตำแหน่ง': 'ครูผู้ช่วย', 'หน่วยงาน': 'โรงเรียนวัดกลาง' },
+        { 'ชื่อ-นามสกุล': 'นางสาวศิริพร พรหมมา', 'ตำแหน่ง': 'นักจิตวิทยาโรงเรียน', 'หน่วยงาน': 'สพป.สมุทรปราการ เขต 2' }
+      ];
+      loadBulkData(sampleRows, 'ข้อมูลตัวอย่าง (12 คน)');
+    });
+
+    btnDownloadSampleExcel.addEventListener('click', () => {
+      const sampleRows = [
+        { 'ชื่อ-นามสกุล': 'นายสมชาย ใจดี', 'ตำแหน่ง': 'ครูชำนาญการ', 'หน่วยงาน': 'โรงเรียนตัวอย่างวิทยา' },
+        { 'ชื่อ-นามสกุล': 'นางสาวสมหญิง รักเรียน', 'ตำแหน่ง': 'ครูผู้ช่วย', 'หน่วยงาน': 'โรงเรียนตัวอย่างวิทยา' }
+      ];
+      const ws = XLSX.utils.json_to_sheet(sampleRows);
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, 'รายชื่อป้ายชื่อ');
+      XLSX.writeFile(wb, 'ตัวอย่างรายชื่อป้ายชื่อ.xlsx');
+      showToast('ดาวน์โหลดไฟล์ตัวอย่าง .xlsx เรียบร้อยแล้ว', 'success');
+    });
+
+    function populateRowSelector() {
+      rowSelector.innerHTML = '';
+      const firstCol = state.headers[0];
+      state.rows.forEach((row, idx) => {
+        const opt = document.createElement('option');
+        opt.value = idx;
+        opt.textContent = `${idx + 1}/${state.rows.length}: ${row[firstCol] || '(ว่าง)'}`;
+        rowSelector.appendChild(opt);
+      });
+      rowSelector.value = state.currentRowIndex;
+    }
+
+    rowSelector.addEventListener('change', (e) => {
+      state.currentRowIndex = parseInt(e.target.value, 10);
+      renderOverlayFields();
+    });
+    btnPrevRow.addEventListener('click', () => {
+      if (!state.rows.length) return;
+      state.currentRowIndex = (state.currentRowIndex - 1 + state.rows.length) % state.rows.length;
+      rowSelector.value = state.currentRowIndex;
+      renderOverlayFields();
+    });
+    btnNextRow.addEventListener('click', () => {
+      if (!state.rows.length) return;
+      state.currentRowIndex = (state.currentRowIndex + 1) % state.rows.length;
+      rowSelector.value = state.currentRowIndex;
+      renderOverlayFields();
+    });
+
+    // =========================================================================
+    // แผงปรับแต่งฟอนต์ สี และรูปภาพ
+    // =========================================================================
+    function renderFieldChips() {
+      fieldSettingsSection.classList.toggle('hidden', state.fields.length === 0 && !state.bgImage);
+      fieldChipList.innerHTML = '';
+      state.fields.forEach((f) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        const isActive = f.key === state.activeFieldKey;
+        btn.className = `px-3 py-1.5 rounded-xl border text-xs font-medium transition ${
+          isActive ? 'bg-blue-50 border-blue-500 text-blue-700 ring-2 ring-blue-100' : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
+        }`;
+        btn.textContent = f.isCustomImage ? `🖼️ ${f.key}` : f.key;
+        btn.addEventListener('click', () => {
+          state.activeFieldKey = f.key;
+          renderFieldChips();
+          syncEditorInputs();
+          renderOverlayFields();
+        });
+        fieldChipList.appendChild(btn);
+      });
+    }
+
+    function syncEditorInputs() {
+      const f = getActiveField();
+      if (!f) {
+        activeFieldEditor.classList.add('hidden');
+        return;
+      }
+      activeFieldEditor.classList.remove('hidden');
+      editingFieldName.textContent = f.key;
+
+      const isImg = Boolean(f.isCustomImage);
+      customImageRow.classList.toggle('hidden', !isImg);
+      textStyleControls.classList.toggle('hidden', isImg);
+      customTextRow.classList.toggle('hidden', !f.isCustomText);
+
+      if (isImg) {
+        inputCustomImageWidth.value = f.widthPercent || 18;
+        customImageWidthVal.textContent = f.widthPercent || 18;
+        return;
+      }
+
+      if (f.isCustomText) inputCustomTextValue.value = f.customText || '';
+
+      inputFontFamily.value = f.fontFamily;
+      inputFontSize.value = f.fontSize;
+      inputColor.value = f.color;
+      btnBold.className = `w-full h-9 rounded-lg border text-sm font-bold transition ${
+        f.bold ? 'bg-blue-600 text-white border-blue-600' : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-100'
+      }`;
+      alignButtons.forEach((btn) => {
+        const active = btn.dataset.align === f.align;
+        btn.className = `btn-align flex-1 h-9 rounded-lg border text-xs transition ${
+          active ? 'bg-blue-600 text-white border-blue-600 font-medium' : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-100'
+        }`;
+      });
+    }
+
+    inputFontFamily.addEventListener('change', (e) => {
+      const f = getActiveField();
+      if (f && !f.isCustomImage) { f.fontFamily = e.target.value; renderOverlayFields(); }
+    });
+
+    document.getElementById('btnApplyFontAll').addEventListener('click', () => {
+      const f = getActiveField();
+      const textFields = state.fields.filter((item) => !item.isCustomImage);
+      if (!f || f.isCustomImage || !textFields.length) return;
+      textFields.forEach((item) => {
+        item.fontFamily = f.fontFamily;
+      });
+      renderOverlayFields();
+      showToast(`ใช้ฟอนต์ "${f.fontFamily}" กับทุกกล่องข้อความแล้ว`, 'success');
+    });
+
+    inputFontSize.addEventListener('input', (e) => {
+      const f = getActiveField();
+      const v = parseInt(e.target.value, 10);
+      if (f && !f.isCustomImage && v >= 10) { f.fontSize = v; renderOverlayFields(); }
+    });
+
+    const STORAGE_RECENT_COLORS_KEY = 'badge_app_recent_colors';
+    const PRESET_COLORS = [
+      { hex: '#1e3a8a', name: 'น้ำเงินกรมท่า' },
+      { hex: '#0f172a', name: 'ดำทางการ' },
+      { hex: '#334155', name: 'เทาเข้ม' },
+      { hex: '#b45309', name: 'ทองเข้ม' },
+      { hex: '#991b1b', name: 'แดงเลือดหมู' },
+      { hex: '#065f46', name: 'เขียวเข้ม' },
+      { hex: '#581c87', name: 'ม่วงเข้ม' },
+      { hex: '#ffffff', name: 'ขาว' }
+    ];
+
+    const presetColorsBox = document.getElementById('presetColorsBox');
+    const recentColorsWrapper = document.getElementById('recentColorsWrapper');
+    const recentColorsBox = document.getElementById('recentColorsBox');
+    const btnClearRecentColors = document.getElementById('btnClearRecentColors');
+
+    function getRecentColors() {
+      try {
+        const saved = JSON.parse(localStorage.getItem(STORAGE_RECENT_COLORS_KEY) || '[]');
+        return Array.isArray(saved) ? saved : [];
+      } catch {
+        return [];
+      }
+    }
+
+    function saveRecentColor(hex) {
+      if (!hex) return;
+      const normalized = hex.toLowerCase();
+      let list = getRecentColors().filter((c) => c !== normalized);
+      list.unshift(normalized);
+      list = list.slice(0, 8);
+      localStorage.setItem(STORAGE_RECENT_COLORS_KEY, JSON.stringify(list));
+      renderColorSwatches();
+    }
+
+    function applyFieldColor(hex, shouldSave = true) {
+      const f = getActiveField();
+      if (!f || f.isCustomImage) return;
+      f.color = hex;
+      inputColor.value = hex;
+      renderOverlayFields();
+      if (shouldSave) saveRecentColor(hex);
+    }
+
+    function createColorDot(hex, title) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.title = `${title} (${hex.toUpperCase()})`;
+      btn.style.backgroundColor = hex;
+      btn.className = 'w-6 h-6 rounded-full border border-slate-300 shadow-xs hover:scale-110 transition cursor-pointer';
+      btn.addEventListener('click', () => applyFieldColor(hex, true));
+      return btn;
+    }
+
+    function renderColorSwatches() {
+      presetColorsBox.innerHTML = '';
+      PRESET_COLORS.forEach((c) => presetColorsBox.appendChild(createColorDot(c.hex, c.name)));
+
+      const recents = getRecentColors();
+      recentColorsWrapper.classList.toggle('hidden', recents.length === 0);
+      recentColorsBox.innerHTML = '';
+      recents.forEach((hex) => recentColorsBox.appendChild(createColorDot(hex, 'สีล่าสุด')));
+    }
+
+    inputColor.addEventListener('input', (e) => applyFieldColor(e.target.value, false));
+    inputColor.addEventListener('change', (e) => saveRecentColor(e.target.value));
+
+    document.getElementById('btnApplyColorAll').addEventListener('click', () => {
+      const f = getActiveField();
+      const textFields = state.fields.filter((item) => !item.isCustomImage);
+      if (!f || f.isCustomImage || !textFields.length) return;
+      textFields.forEach((item) => {
+        item.color = f.color;
+      });
+      saveRecentColor(f.color);
+      renderOverlayFields();
+      showToast(`ใช้สี ${f.color.toUpperCase()} กับทุกกล่องข้อความแล้ว`, 'success');
+    });
+    btnClearRecentColors.addEventListener('click', () => {
+      localStorage.removeItem(STORAGE_RECENT_COLORS_KEY);
+      renderColorSwatches();
+    });
+    renderColorSwatches();
+
+    btnBold.addEventListener('click', () => {
+      const f = getActiveField();
+      if (f && !f.isCustomImage) { f.bold = !f.bold; syncEditorInputs(); renderOverlayFields(); }
+    });
+
+    alignButtons.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const f = getActiveField();
+        if (f && !f.isCustomImage) {
+          f.align = btn.dataset.align;
+          if (f.align === 'left') f.xPercent = 8;
+          else if (f.align === 'center') f.xPercent = 50;
+          else if (f.align === 'right') f.xPercent = 92;
+          syncEditorInputs();
+          renderOverlayFields();
+        }
+      });
+    });
+
+    btnCenterX.addEventListener('click', () => {
+      const f = getActiveField();
+      if (f) {
+        f.xPercent = 50;
+        if (!f.isCustomImage) f.align = 'center';
+        syncEditorInputs();
+        renderOverlayFields();
+      }
+    });
+
+    // =========================================================================
+    // แสดงกล่องข้อความและรูปภาพบนพื้นหลัง พร้อมลากวาง
+    // =========================================================================
+    function renderOverlayFields(skipAutoSave = false) {
+      if (!skipAutoSave) scheduleAutoSave();
+      overlayLayer.innerHTML = '';
+      if (!state.bgImage) return;
+
+      const currentRow = state.rows[state.currentRowIndex] || {};
+      const displayedWidth = bgPreviewImg.clientWidth || state.naturalWidth;
+      const scale = displayedWidth / state.naturalWidth;
+
+      state.fields.forEach((field) => {
+        const el = document.createElement('div');
+        el.className = `draggable-field ${field.key === state.activeFieldKey ? 'active-field' : ''}`;
+
+        if (field.isCustomImage) {
+          el.style.padding = '2px';
+          el.style.left = `${field.xPercent}%`;
+          el.style.top = `${field.yPercent}%`;
+          el.style.transform = 'translate(-50%, -50%)';
+          const imgEl = document.createElement('img');
+          imgEl.src = field.imageDataUrl;
+          imgEl.style.width = `${(field.widthPercent / 100) * displayedWidth}px`;
+          imgEl.style.height = 'auto';
+          imgEl.className = 'block pointer-events-none select-none';
+          el.appendChild(imgEl);
+        } else {
+          el.textContent = field.isCustomText
+            ? (field.customText || '')
+            : String(currentRow[field.key] ?? '');
+
+          el.style.fontFamily = `"${field.fontFamily}", sans-serif`;
+          el.style.fontSize = `${Math.max(8, field.fontSize * scale)}px`;
+          el.style.color = field.color;
+          el.style.fontWeight = field.bold ? '700' : '400';
+          el.style.left = `${field.xPercent}%`;
+          el.style.top = `${field.yPercent}%`;
+
+          if (field.align === 'center') el.style.transform = 'translate(-50%, -50%)';
+          else if (field.align === 'right') el.style.transform = 'translate(-100%, -50%)';
+          else el.style.transform = 'translate(0%, -50%)';
+        }
+
+        const startDrag = (startEv) => {
+          startEv.preventDefault();
+          state.activeFieldKey = field.key;
+          renderFieldChips();
+          syncEditorInputs();
+
+          document.querySelectorAll('.draggable-field').forEach((n) => n.classList.remove('active-field'));
+          el.classList.add('active-field');
+
+          const rect = overlayLayer.getBoundingClientRect();
+          const pt = startEv.touches ? startEv.touches[0] : startEv;
+          const startX = pt.clientX;
+          const startY = pt.clientY;
+          const origX = field.xPercent;
+          const origY = field.yPercent;
+
+          const onMove = (moveEv) => {
+            const p = moveEv.touches ? moveEv.touches[0] : moveEv;
+            let newX = Math.max(0, Math.min(100, origX + ((p.clientX - startX) / rect.width) * 100));
+            let newY = Math.max(0, Math.min(100, origY + ((p.clientY - startY) / rect.height) * 100));
+
+            if (Math.abs(newX - 50) < 1.5) {
+              newX = 50;
+              centerGuide.style.display = 'block';
+            } else {
+              centerGuide.style.display = 'none';
+            }
+
+            field.xPercent = newX;
+            field.yPercent = newY;
+            el.style.left = `${newX}%`;
+            el.style.top = `${newY}%`;
+          };
+
+          const onEnd = () => {
+            centerGuide.style.display = 'none';
+            window.removeEventListener('mousemove', onMove);
+            window.removeEventListener('mouseup', onEnd);
+            window.removeEventListener('touchmove', onMove);
+            window.removeEventListener('touchend', onEnd);
+            scheduleAutoSave();
+          };
+
+          window.addEventListener('mousemove', onMove);
+          window.addEventListener('mouseup', onEnd);
+          window.addEventListener('touchmove', onMove, { passive: false });
+          window.addEventListener('touchend', onEnd);
+        };
+
+        el.addEventListener('mousedown', startDrag);
+        el.addEventListener('touchstart', startDrag, { passive: false });
+        overlayLayer.appendChild(el);
+      });
+    }
+
+    window.addEventListener('resize', () => {
+      if (state.bgImage) renderOverlayFields(true);
+    });
+
+    function updatePdfButtonState() {
+      const ready = Boolean(state.bgImage && state.rows.length > 0 && !state.isBusy);
+      btnGeneratePdf.disabled = !ready;
+      btnOpenA4Preview.disabled = !ready;
+      if (state.rows.length > 0) {
+        const cfg = getA4LayoutConfig();
+        const pages = Math.ceil(state.rows.length / cfg.perPage);
+        btnPdfText.textContent = `สร้างไฟล์ PDF (${state.rows.length} ป้าย / ${pages} แผ่น A4)`;
+      } else {
+        btnPdfText.textContent = 'สร้างไฟล์ PDF รวมทุกคน (A4 พร้อมตัด)';
+      }
+    }
+
+    // =========================================================================
+    // สร้างไฟล์ PDF จัดเรียงหลายใบลงกระดาษ A4 พร้อมเส้นตัด
+    // =========================================================================
+    btnGeneratePdf.addEventListener('click', async () => {
+      if (!state.bgImage || !state.rows.length || state.isBusy) return;
+      state.isBusy = true;
+      updatePdfButtonState();
+      progressWrapper.classList.remove('hidden');
+
+      try {
+        await document.fonts.ready;
+        const { jsPDF } = window.jspdf;
+        const cfg = getA4LayoutConfig();
+        const drawCutLines = chkCutLines.checked;
+
+        const pdf = new jsPDF({
+          orientation: cfg.orient,
+          unit: 'mm',
+          format: 'a4'
+        });
+
+        for (let i = 0; i < state.rows.length; i++) {
+          const posInPage = i % cfg.perPage;
+          if (i > 0 && posInPage === 0) {
+            pdf.addPage('a4', cfg.orient);
+          }
+
+          const col = posInPage % cfg.cols;
+          const rowIdx = Math.floor(posInPage / cfg.cols);
+          const x = cfg.startX + col * (cfg.cardW + cfg.gap);
+          const y = cfg.startY + rowIdx * (cfg.cardH + cfg.gap);
+
+          renderBadgeToExportCanvas(state.rows[i]);
+          const imgData = exportCanvas.toDataURL('image/jpeg', 0.95);
+          pdf.addImage(imgData, 'JPEG', x, y, cfg.cardW, cfg.cardH, undefined, 'FAST');
+
+          // ตีเส้นประตารางสำหรับตัด
+          if (drawCutLines) {
+            pdf.setDrawColor(148, 163, 184);
+            pdf.setLineWidth(0.25);
+            pdf.setLineDashPattern([2, 1.5], 0);
+            pdf.rect(x, y, cfg.cardW, cfg.cardH);
+          }
+
+          const pct = Math.round(((i + 1) / state.rows.length) * 100);
+          progressLabel.textContent = `กำลังสร้างป้ายที่ ${i + 1} จาก ${state.rows.length}...`;
+          progressPercent.textContent = `${pct}%`;
+          progressBar.style.width = `${pct}%`;
+          await new Promise((r) => setTimeout(r, 15));
+        }
+
+        const now = new Date();
+        const pad = (n) => String(n).padStart(2, '0');
+        const ts = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}_${pad(now.getHours())}${pad(now.getMinutes())}`;
+        pdf.save(`NameBadges_A4_${ts}.pdf`);
+        showToast(`สร้างไฟล์ PDF สำเร็จทั้งหมด ${state.rows.length} ป้าย!`, 'success');
+      } catch (err) {
+        console.error(err);
+        showToast('เกิดข้อผิดพลาดขณะสร้างไฟล์ PDF', 'error');
+      } finally {
+        state.isBusy = false;
+        updatePdfButtonState();
+        setTimeout(() => { progressWrapper.classList.add('hidden'); progressBar.style.width = '0%'; }, 1800);
+      }
+    });
+
+    // =========================================================================
+    // ระบบ Auto-Save (IndexedDB) + บันทึก/เปิดไฟล์งาน (.badge.json)
+    // =========================================================================
+    const autoSaveStatus = document.getElementById('autoSaveStatus');
+    const btnSaveProject = document.getElementById('btnSaveProject');
+    const btnLoadProject = document.getElementById('btnLoadProject');
+    const projectFileInput = document.getElementById('projectFileInput');
+    const btnResetProject = document.getElementById('btnResetProject');
+
+    let autoSaveTimer = null;
+    let isRestoring = false;
+
+    function formatSaveTime() {
+      const d = new Date();
+      const pad = (n) => String(n).padStart(2, '0');
+      return `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    }
+
+    function serializeFields(fields) {
+      return (fields || []).map((f) => {
+        const copy = { ...f };
+        delete copy.imgObj;
+        return copy;
+      });
+    }
+
+    async function hydrateFields(fields) {
+      const loadImg = (src) => new Promise((resolve) => {
+        if (!src) return resolve(null);
+        const img = new Image();
+        img.onload = () => resolve(img);
+        img.onerror = () => resolve(null);
+        img.src = src;
+      });
+
+      const result = [];
+      for (const f of (fields || [])) {
+        const item = { ...f };
+        if (item.isCustomImage) {
+          item.imgObj = await loadImg(item.imageDataUrl);
+        }
+        result.push(item);
+      }
+      return result;
+    }
+
+    function syncCustomCounters(allFields) {
+      let maxText = 0;
+      let maxImg = 0;
+      (allFields || []).forEach((f) => {
+        const tm = /^ข้อความ (\d+)$/.exec(f.key || '');
+        if (tm) maxText = Math.max(maxText, parseInt(tm[1], 10));
+        const im = /^รูปภาพ (\d+)$/.exec(f.key || '');
+        if (im) maxImg = Math.max(maxImg, parseInt(im[1], 10));
+      });
+      customTextCounter = Math.max(customTextCounter, maxText + 1);
+      customImageCounter = Math.max(customImageCounter, maxImg + 1);
+    }
+
+    function buildProjectPayload() {
+      return {
+        appType: 'badge',
+        version: 1,
+        savedAt: new Date().toISOString(),
+        bgDataUrl: state.bgDataUrl || null,
+        rows: state.rows || [],
+        headers: state.headers || [],
+        currentRowIndex: state.currentRowIndex || 0,
+        fields: serializeFields(state.fields),
+        activeFieldKey: state.activeFieldKey,
+        layout: {
+          cardPreset: selectCardPreset.value,
+          cardW: inputCardW.value,
+          cardH: inputCardH.value,
+          cardGap: inputCardGap.value,
+          cutLines: chkCutLines.checked,
+          a4Orient: selectA4Orient.value
+        }
+      };
+    }
+
+    function scheduleAutoSave() {
+      if (isRestoring) return;
+      if (autoSaveStatus) {
+        autoSaveStatus.textContent = 'กำลังบันทึก...';
+        autoSaveStatus.className = 'hidden sm:inline-flex items-center text-[11px] font-medium text-amber-700 bg-amber-50 border border-amber-200 px-2.5 py-1.5 rounded-xl';
+      }
+      clearTimeout(autoSaveTimer);
+      autoSaveTimer = setTimeout(async () => {
+        try {
+          await saveDraftToIDB(buildProjectPayload());
+          if (autoSaveStatus) {
+            autoSaveStatus.textContent = `บันทึกอัตโนมัติแล้ว (${formatSaveTime()})`;
+            autoSaveStatus.className = 'hidden sm:inline-flex items-center text-[11px] font-medium text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-1.5 rounded-xl';
+          }
+        } catch (err) {
+          console.error('Auto-save failed:', err);
+        }
+      }, 600);
+    }
+
+    async function restoreProjectData(data, sourceLabel = 'ร่างล่าสุด') {
+      if (!data) return;
+      if (data.appType && data.appType !== 'badge') {
+        showToast('ไฟล์นี้เป็นไฟล์ของระบบอื่น (ไม่ใช่ไฟล์งานป้ายชื่อ)', 'error');
+        return;
+      }
+
+      isRestoring = true;
+      try {
+        state.rows = Array.isArray(data.rows) ? data.rows : [];
+        state.headers = Array.isArray(data.headers) ? data.headers : [];
+        state.currentRowIndex = Math.min(data.currentRowIndex || 0, Math.max(0, state.rows.length - 1));
+        state.fields = await hydrateFields(data.fields);
+        syncCustomCounters(state.fields);
+
+        if (data.layout) {
+          if (data.layout.cardPreset) selectCardPreset.value = data.layout.cardPreset;
+          if (data.layout.cardW) inputCardW.value = data.layout.cardW;
+          if (data.layout.cardH) inputCardH.value = data.layout.cardH;
+          if (data.layout.cardGap !== undefined) inputCardGap.value = data.layout.cardGap;
+          if (typeof data.layout.cutLines === 'boolean') chkCutLines.checked = data.layout.cutLines;
+          if (data.layout.a4Orient) selectA4Orient.value = data.layout.a4Orient;
+        }
+
+        if (state.rows.length > 0) {
+          dataStatusBadge.textContent = `${state.rows.length} รายชื่อ`;
+          dataStatusBadge.className = 'text-xs px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 font-medium';
+          populateRowSelector();
+          previewNav.classList.remove('hidden');
+        } else {
+          dataStatusBadge.textContent = '0 รายชื่อ';
+          dataStatusBadge.className = 'text-xs px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-500';
+          rowSelector.innerHTML = '';
+          previewNav.classList.add('hidden');
+        }
+
+        if (data.bgDataUrl) {
+          await new Promise((resolve) => {
+            const img = new Image();
+            img.onload = () => {
+              state.bgImage = img;
+              state.bgDataUrl = data.bgDataUrl;
+              state.naturalWidth = img.naturalWidth;
+              state.naturalHeight = img.naturalHeight;
+              const isPortrait = img.naturalHeight > img.naturalWidth;
+              bgPreviewImg.src = data.bgDataUrl;
+              emptyPreviewState.classList.add('hidden');
+              previewStage.classList.remove('hidden');
+              bgStatusBadge.textContent = `${img.naturalWidth} × ${img.naturalHeight} px (${isPortrait ? 'แนวตั้ง' : 'แนวนอน'})`;
+              bgStatusBadge.className = 'text-xs px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 font-medium';
+              resolve();
+            };
+            img.onerror = () => resolve();
+            img.src = data.bgDataUrl;
+          });
+        } else {
+          state.bgImage = null;
+          state.bgDataUrl = null;
+          state.naturalWidth = 0;
+          state.naturalHeight = 0;
+          bgPreviewImg.removeAttribute('src');
+          emptyPreviewState.classList.remove('hidden');
+          previewStage.classList.add('hidden');
+          bgStatusBadge.textContent = 'ยังไม่ได้เลือก';
+          bgStatusBadge.className = 'text-xs px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-500';
+        }
+
+        state.activeFieldKey = state.fields.some((f) => f.key === data.activeFieldKey)
+          ? data.activeFieldKey
+          : (state.fields[0]?.key || null);
+
+        renderFieldChips();
+        syncEditorInputs();
+        renderOverlayFields(true);
+        updateLayoutSummary();
+
+        if (autoSaveStatus) {
+          autoSaveStatus.textContent = 'กู้คืนงานแล้ว';
+          autoSaveStatus.className = 'hidden sm:inline-flex items-center text-[11px] font-medium text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-1.5 rounded-xl';
+        }
+        showToast(`กู้คืนงานจาก "${sourceLabel}" เรียบร้อยแล้ว`, 'success');
+      } finally {
+        isRestoring = false;
+      }
+    }
+
+    btnSaveProject.addEventListener('click', async () => {
+      const payload = buildProjectPayload();
+      const jsonText = JSON.stringify(payload);
+      const now = new Date();
+      const pad = (n) => String(n).padStart(2, '0');
+      const ts = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}_${pad(now.getHours())}${pad(now.getMinutes())}`;
+      const nameHint = `NameBadge_Project_${ts}`;
+      const defaultFileName = `${nameHint}.badge.json`;
+
+      // ใช้หน้าต่างเลือกโฟลเดอร์และตั้งชื่อไฟล์ของระบบ (Chrome / Edge)
+      if (typeof window.showSaveFilePicker === 'function') {
+        try {
+          const handle = await window.showSaveFilePicker({
+            suggestedName: defaultFileName,
+            types: [{
+              description: 'ไฟล์งานป้ายชื่อ (.badge.json)',
+              accept: { 'application/json': ['.json'] }
+            }]
+          });
+          const writable = await handle.createWritable();
+          await writable.write(jsonText);
+          await writable.close();
+          showToast(`บันทึกไฟล์ "${handle.name}" เรียบร้อยแล้ว`, 'success');
+          return;
+        } catch (err) {
+          if (err && err.name === 'AbortError') return; // ผู้ใช้กดยกเลิก
+        }
+      }
+
+      // กรณีเบราว์เซอร์ไม่รองรับ (เช่น Firefox / Safari / มือถือ) ให้ตั้งชื่อไฟล์ก่อนดาวน์โหลด
+      const customName = prompt('ตั้งชื่อไฟล์งานที่ต้องการบันทึก:', nameHint);
+      if (customName === null) return;
+      let finalName = (customName.trim() || nameHint).replace(/[\/:*?"<>|]/g, '_');
+      if (!finalName.toLowerCase().endsWith('.json')) {
+        finalName += '.badge.json';
+      }
+      const blob = new Blob([jsonText], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = finalName;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast(`บันทึกไฟล์ "${finalName}" ลงเครื่องเรียบร้อยแล้ว`, 'success');
+    });
+
+    btnLoadProject.addEventListener('click', () => projectFileInput.click());
+    projectFileInput.addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = async (ev) => {
+        try {
+          const parsed = JSON.parse(ev.target.result);
+          await restoreProjectData(parsed, file.name);
+          scheduleAutoSave();
+        } catch (err) {
+          showToast('ไฟล์งานไม่ถูกต้อง หรือไฟล์เสียหาย', 'error');
+        }
+      };
+      reader.readAsText(file);
+      e.target.value = '';
+    });
+
+    btnResetProject.addEventListener('click', async () => {
+      if (!confirm('ต้องการล้างงานที่ทำค้างไว้ทั้งหมดและเริ่มทำป้ายใหม่ใช่หรือไม่?')) return;
+      clearTimeout(autoSaveTimer);
+      await clearDraftFromIDB();
+      window.location.reload();
+    });
+
+    // อัปเดตสรุปหน้า A4 ตอนโหลดเว็บครั้งแรก และกู้คืนร่างล่าสุดอัตโนมัติ (ถ้ามี)
+    updateLayoutSummary();
+    loadDraftFromIDB().then((draft) => {
+      if (draft && (draft.bgDataUrl || (draft.rows && draft.rows.length > 0) || (draft.fields && draft.fields.length > 0))) {
+        restoreProjectData(draft, 'บันทึกอัตโนมัติล่าสุด');
+      }
+    }).catch((err) => console.error('Load draft failed:', err));
+  </script>
+</body>
+</html>
