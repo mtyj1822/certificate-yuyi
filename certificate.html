@@ -300,6 +300,14 @@
               <button id="btnCheckQuota" type="button" class="text-[11px] font-semibold text-blue-700 hover:underline shrink-0">ตรวจโควตา</button>
             </div>
 
+            <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-xs font-semibold text-slate-700">กิจกรรมของฉัน (เปิด/ปิดรับ)</span>
+                <button id="btnMyEvents" type="button" class="text-[11px] font-semibold text-blue-700 hover:underline shrink-0">แสดงรายการ</button>
+              </div>
+              <div id="myEventsList" class="space-y-1.5 max-h-60 overflow-y-auto"></div>
+            </div>
+
             <button id="btnCreateEventQr" type="button" disabled class="w-full py-3.5 px-4 rounded-xl font-semibold text-sm text-white bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 disabled:from-slate-300 disabled:to-slate-300 disabled:cursor-not-allowed shadow-md transition flex items-center justify-center gap-2">
               <span id="btnCreateEventText">บันทึกกิจกรรม & สร้าง QR Code</span>
             </button>
@@ -2746,7 +2754,10 @@
 
       function showQuota(n) {
         if (typeof n !== 'number') return;
-        quotaText.textContent = `โควตาอีเมลวันนี้: ส่งได้อีก ${n} ฉบับ`;
+        const strong = document.createElement('strong');
+        strong.className = 'text-sm font-bold text-red-600';
+        strong.textContent = `ส่งได้อีก ${n} ฉบับ`;
+        quotaText.replaceChildren('โควตาอีเมลวันนี้: ', strong);
       }
 
       document.getElementById('btnCheckQuota').addEventListener('click', async () => {
@@ -2769,6 +2780,93 @@
           showToast(`ตรวจโควตาไม่สำเร็จ: ${err.message}`, 'error');
         }
       });
+
+      // ===== กิจกรรมของฉัน: เปิด/ปิดรับ =====
+      const btnMyEvents = document.getElementById('btnMyEvents');
+      const myEventsList = document.getElementById('myEventsList');
+
+      async function adminRequest(url, payload) {
+        const res = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify(payload)
+        });
+        const result = await res.json();
+        if (result.status !== 'success') {
+          throw new Error(result.message === 'Unknown action' ? 'Apps Script ยังเป็นโค้ดเก่า' : result.message);
+        }
+        return result;
+      }
+
+      function renderMyEvents(events, url, adminKey) {
+        myEventsList.replaceChildren();
+        if (!events.length) {
+          myEventsList.textContent = 'ยังไม่มีกิจกรรม';
+          return;
+        }
+        events.forEach((ev) => {
+          const row = document.createElement('div');
+          row.className = 'flex items-center justify-between gap-2 bg-white border border-slate-200 rounded-lg px-2.5 py-2';
+
+          const info = document.createElement('div');
+          info.className = 'min-w-0';
+          const name = document.createElement('p');
+          name.className = 'text-xs font-semibold text-slate-800 truncate';
+          name.textContent = ev.eventName;
+          const meta = document.createElement('p');
+          const button = document.createElement('button');
+          button.type = 'button';
+          const paint = () => {
+            meta.className = `text-[11px] ${ev.closed ? 'text-red-600' : 'text-emerald-700'}`;
+            meta.textContent = `${ev.closed ? 'ปิดรับแล้ว' : 'เปิดรับ'} • ${ev.createdAt}`;
+            button.textContent = ev.closed ? 'เปิดรับอีกครั้ง' : 'ปิดรับ';
+            button.className = `text-[11px] font-semibold px-2.5 py-1.5 rounded-lg text-white shrink-0 ${ev.closed ? 'bg-emerald-600' : 'bg-red-600'}`;
+          };
+          paint();
+
+          button.addEventListener('click', async () => {
+            if (!ev.closed && !confirm(`ปิดรับกิจกรรม "${ev.eventName}" ใช่หรือไม่?`)) return;
+            button.disabled = true;
+            try {
+              const result = await adminRequest(url, { action: 'setEventStatus', adminKey, eventId: ev.eventId, closed: !ev.closed });
+              ev.closed = result.closed;
+              paint();
+              showToast(ev.closed ? 'ปิดรับกิจกรรมแล้ว' : 'เปิดรับกิจกรรมแล้ว', 'success');
+            } catch (err) {
+              showToast(`ไม่สำเร็จ: ${err.message}`, 'error');
+            } finally {
+              button.disabled = false;
+            }
+          });
+
+          info.append(name, meta);
+          row.append(info, button);
+          myEventsList.appendChild(row);
+        });
+      }
+
+      btnMyEvents.addEventListener('click', async () => {
+        const url = state.manualGasUrl;
+        if (!url) {
+          showToast('กรุณาเพิ่มลิงก์ Google Apps Script ก่อน', 'error');
+          return;
+        }
+        const adminKey = prompt('รหัสผู้จัดงาน (ADMIN_KEY)');
+        if (!adminKey) return;
+        btnMyEvents.disabled = true;
+        myEventsList.textContent = 'กำลังโหลด...';
+        try {
+          const result = await adminRequest(url, { action: 'listEvents', adminKey });
+          renderMyEvents(result.events, url, adminKey);
+        } catch (err) {
+          myEventsList.replaceChildren();
+          showToast(`โหลดรายการไม่สำเร็จ: ${err.message}`, 'error');
+        } finally {
+          btnMyEvents.disabled = false;
+        }
+      });
+
+      btnClearManualGasUrl.addEventListener('click', () => myEventsList.replaceChildren());
 
       // บันทึกกิจกรรม & สร้าง QR Code (ส่งไป Google Apps Script)
       btnCreateEventQr.addEventListener('click', async () => {
