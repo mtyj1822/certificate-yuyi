@@ -164,6 +164,8 @@
             ตัวอย่างแนวตั้ง
           </button>
         </div>
+
+        <div id="bgAspectWarning" class="hidden mt-3 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5 text-xs text-amber-800 space-y-1"></div>
       </section>
 
       <!-- 2. แนบไฟล์รายชื่อ Excel / CSV -->
@@ -609,6 +611,8 @@
     const btnSampleBgLandscape = document.getElementById('btnSampleBgLandscape');
     const btnSampleBgPortrait = document.getElementById('btnSampleBgPortrait');
     const bgStatusBadge = document.getElementById('bgStatusBadge');
+    const bgAspectWarning = document.getElementById('bgAspectWarning');
+    const textMeasureCtx = document.createElement('canvas').getContext('2d');
 
     const dataInput = document.getElementById('dataInput');
     const btnSampleData = document.getElementById('btnSampleData');
@@ -827,6 +831,37 @@
       return { orient, pageW, pageH, cardW, cardH, gap, cols, rows, perPage, startX, startY };
     }
 
+    function updateBgAspectWarning() {
+      if (!state.bgImage || !state.naturalWidth || !state.naturalHeight) {
+        bgAspectWarning.classList.add('hidden');
+        bgAspectWarning.innerHTML = '';
+        return;
+      }
+
+      const cardW = Math.max(10, parseFloat(inputCardW.value) || 85.6);
+      const cardH = Math.max(10, parseFloat(inputCardH.value) || 54);
+      const imgRatio = state.naturalWidth / state.naturalHeight;
+      const cardRatio = cardW / cardH;
+      const diffPct = (Math.abs(imgRatio - cardRatio) / cardRatio) * 100;
+
+      if (diffPct <= 2) {
+        bgAspectWarning.classList.add('hidden');
+        bgAspectWarning.innerHTML = '';
+        return;
+      }
+
+      const recW = Math.round((cardW / 25.4) * 300);
+      const recH = Math.round((cardH / 25.4) * 300);
+      const roundedDiff = Math.round(diffPct);
+
+      bgAspectWarning.innerHTML = `
+        <p class="font-semibold text-amber-900">สัดส่วนภาพไม่ตรงกับขนาดป้าย (เพี้ยน ~${roundedDiff}%)</p>
+        <p>ภาพพื้นหลัง (${state.naturalWidth} × ${state.naturalHeight} px) จะถูกบีบ/ยืดให้พอดีขนาดป้าย ${cardW} × ${cardH} มม.</p>
+        <p class="font-medium text-amber-900">แนะนำขนาดรูปที่ 300 dpi: ${recW} × ${recH} px</p>
+      `;
+      bgAspectWarning.classList.remove('hidden');
+    }
+
     function updateLayoutSummary() {
       const cfg = getA4LayoutConfig();
       const totalPeople = state.rows.length;
@@ -836,6 +871,7 @@
         ? `จัดวางได้ ${cfg.perPage} ใบ / แผ่น A4 (${cfg.cols}×${cfg.rows}) • รวม ${totalPeople} คน = ${totalPages} แผ่น A4`
         : `จัดวางได้ ${cfg.perPage} ใบ / แผ่น A4 (${cfg.cols} คอลัมน์ × ${cfg.rows} แถว)`;
 
+      updateBgAspectWarning();
       updatePdfButtonState();
     }
 
@@ -860,6 +896,40 @@
     inputCardGap.addEventListener('input', () => { updateLayoutSummary(); scheduleAutoSave(); });
     selectA4Orient.addEventListener('change', () => { updateLayoutSummary(); scheduleAutoSave(); });
     chkCutLines.addEventListener('change', scheduleAutoSave);
+
+    // =========================================================================
+    // คำนวณขนาดฟอนต์อัตโนมัติไม่ให้ข้อความยาวล้นขอบป้าย (ข้อความสั้นคงขนาดเดิม)
+    // =========================================================================
+    function getFittedFontSize(ctx, text, field, badgeWidth) {
+      const baseSize = field.fontSize;
+      if (!text || !badgeWidth) return baseSize;
+
+      const edgeMargin = Math.max(12, badgeWidth * 0.04);
+      const xPx = (field.xPercent / 100) * badgeWidth;
+      let maxWidth;
+      if (field.align === 'center') {
+        maxWidth = 2 * Math.min(xPx - edgeMargin, (badgeWidth - edgeMargin) - xPx);
+      } else if (field.align === 'right') {
+        maxWidth = xPx - edgeMargin;
+      } else {
+        maxWidth = (badgeWidth - edgeMargin) - xPx;
+      }
+      maxWidth = Math.max(40, maxWidth);
+
+      const weight = field.bold ? '700 ' : '400 ';
+      ctx.font = `${weight}${baseSize}px "${field.fontFamily}", sans-serif`;
+      const measured = ctx.measureText(text).width;
+      if (measured <= maxWidth || measured <= 0) return baseSize;
+
+      const minSize = Math.max(10, Math.round(badgeWidth * 0.015));
+      let fitted = Math.max(minSize, Math.floor(baseSize * (maxWidth / measured)));
+      ctx.font = `${weight}${fitted}px "${field.fontFamily}", sans-serif`;
+      while (fitted > minSize && ctx.measureText(text).width > maxWidth) {
+        fitted -= 1;
+        ctx.font = `${weight}${fitted}px "${field.fontFamily}", sans-serif`;
+      }
+      return fitted;
+    }
 
     // =========================================================================
     // ฟังก์ชันวาดป้ายชื่อ 1 ใบลง exportCanvas (ใช้ร่วมกันทั้งพรีวิว A4 และสร้าง PDF)
@@ -887,7 +957,8 @@
           return;
         }
         const text = f.isCustomText ? String(f.customText ?? '') : String(rowData[f.key] ?? '');
-        ctx.font = `${f.bold ? '700 ' : '400 '}${f.fontSize}px "${f.fontFamily}", sans-serif`;
+        const fittedSize = getFittedFontSize(ctx, text, f, w);
+        ctx.font = `${f.bold ? '700 ' : '400 '}${fittedSize}px "${f.fontFamily}", sans-serif`;
         ctx.fillStyle = f.color;
         ctx.textAlign = f.align;
         ctx.textBaseline = 'middle';
@@ -1573,12 +1644,14 @@
           imgEl.className = 'block pointer-events-none select-none';
           el.appendChild(imgEl);
         } else {
-          el.textContent = field.isCustomText
+          const text = field.isCustomText
             ? (field.customText || '')
             : String(currentRow[field.key] ?? '');
+          const fittedSize = getFittedFontSize(textMeasureCtx, text, field, state.naturalWidth);
 
+          el.textContent = text;
           el.style.fontFamily = `"${field.fontFamily}", sans-serif`;
-          el.style.fontSize = `${Math.max(8, field.fontSize * scale)}px`;
+          el.style.fontSize = `${Math.max(8, fittedSize * scale)}px`;
           el.style.color = field.color;
           el.style.fontWeight = field.bold ? '700' : '400';
           el.style.left = `${field.xPercent}%`;
