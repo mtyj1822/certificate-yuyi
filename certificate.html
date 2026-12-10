@@ -54,6 +54,17 @@
       z-index: 20;
     }
 
+    /* จุดจับสำหรับย่อ/ขยาย */
+    .draggable-field.active-field.wrap-box { width: var(--box-w); }
+    .resize-handle {
+      position: absolute; width: 12px; height: 12px; background: #fff;
+      border: 2px solid #2563eb; border-radius: 3px; display: none;
+      transform: translate(-50%, -50%); touch-action: none;
+    }
+    .draggable-field:hover .resize-handle,
+    .draggable-field.active-field .resize-handle { display: block; }
+    .resize-handle::after { content: ''; position: absolute; inset: -7px; }
+
     /* เส้นไกด์กึ่งกลางแนวตั้ง */
     #centerGuide {
       position: absolute;
@@ -2422,6 +2433,81 @@
       });
 
       // แสดงกล่องข้อความและรูปภาพบนพื้นหลัง พร้อมลากวาง
+      // จุดจับที่มุม = ย่อ/ขยายขนาด, จุดจับด้านข้างกล่องข้อความ = ปรับความกว้าง
+      function attachResizeHandles(el, field) {
+        const isImage = Boolean(field.isCustomImage);
+        const canWrap = !isImage && el.classList.contains('wrap-box');
+        const handles = [['nw', 0, 0, 'nwse'], ['ne', 100, 0, 'nesw'], ['sw', 0, 100, 'nesw'], ['se', 100, 100, 'nwse']];
+        if (isImage || canWrap) handles.push(['w', 0, 50, 'ew'], ['e', 100, 50, 'ew']);
+        const clamp = (v, min, max) => Math.round(Math.max(min, Math.min(max, v)));
+
+        handles.forEach(([name, left, top, cursor]) => {
+          const handle = document.createElement('span');
+          handle.className = 'resize-handle';
+          handle.style.left = `${left}%`;
+          handle.style.top = `${top}%`;
+          handle.style.cursor = `${cursor}-resize`;
+          const isSide = name.length === 1;
+
+          const start = (ev) => {
+            ev.preventDefault();
+            ev.stopPropagation();
+            state.activeFieldKey = field.key;
+            renderFieldChips();
+            syncEditorInputs();
+            document.querySelectorAll('.draggable-field').forEach((n) => n.classList.remove('active-field'));
+            el.classList.add('active-field');
+
+            const rect = overlayLayer.getBoundingClientRect();
+            const anchorX = rect.left + (field.xPercent / 100) * rect.width;
+            const anchorY = rect.top + (field.yPercent / 100) * rect.height;
+            const point = (e) => (e.touches ? e.touches[0] : e);
+            const first = point(ev);
+            const startDist = Math.max(10, Math.hypot(first.clientX - anchorX, first.clientY - anchorY));
+            const startDx = Math.max(10, Math.abs(first.clientX - anchorX));
+            const origImage = field.widthPercent;
+            const origFont = field.fontSize;
+            const origBox = field.maxWidthPercent || 85;
+
+            const onMove = (e) => {
+              if (e.cancelable) e.preventDefault();
+              const p = point(e);
+              const ratio = isSide
+                ? Math.abs(p.clientX - anchorX) / startDx
+                : Math.hypot(p.clientX - anchorX, p.clientY - anchorY) / startDist;
+              if (isImage) {
+                field.widthPercent = clamp(origImage * ratio, 3, 80);
+                el.querySelector('img').style.width = `${(field.widthPercent / 100) * rect.width}px`;
+              } else if (isSide) {
+                field.maxWidthPercent = clamp(origBox * ratio, 20, 100);
+                const px = `${(field.maxWidthPercent / 100) * rect.width}px`;
+                el.style.maxWidth = px;
+                el.style.setProperty('--box-w', px);
+              } else {
+                field.fontSize = clamp(origFont * ratio, Number(inputFontSize.min), Number(inputFontSize.max));
+                el.style.fontSize = `${Math.max(8, field.fontSize * (rect.width / state.naturalWidth))}px`;
+              }
+              syncEditorInputs();
+            };
+            const onEnd = () => {
+              window.removeEventListener('mousemove', onMove);
+              window.removeEventListener('mouseup', onEnd);
+              window.removeEventListener('touchmove', onMove);
+              window.removeEventListener('touchend', onEnd);
+              scheduleAutoSave();
+            };
+            window.addEventListener('mousemove', onMove);
+            window.addEventListener('mouseup', onEnd);
+            window.addEventListener('touchmove', onMove, { passive: false });
+            window.addEventListener('touchend', onEnd);
+          };
+
+          handle.addEventListener('mousedown', start);
+          handle.addEventListener('touchstart', start, { passive: false });
+          el.appendChild(handle);
+        });
+      }
+
       function renderOverlayFields(skipAutoSave = false) {
         if (!skipAutoSave) scheduleAutoSave();
         overlayLayer.innerHTML = '';
@@ -2459,6 +2545,8 @@
             el.style.textAlign = field.align || 'center';
             el.style.lineHeight = field.lineHeight || 1.35;
             el.style.maxWidth = `${((field.maxWidthPercent || 85) / 100) * displayedWidth}px`;
+            el.style.setProperty('--box-w', el.style.maxWidth);
+            el.classList.add('wrap-box');
             el.style.left = `${field.xPercent}%`;
             el.style.top = `${field.yPercent}%`;
 
@@ -2518,6 +2606,7 @@
 
           el.addEventListener('mousedown', startDrag);
           el.addEventListener('touchstart', startDrag, { passive: false });
+          attachResizeHandles(el, field);
           overlayLayer.appendChild(el);
         });
       }
