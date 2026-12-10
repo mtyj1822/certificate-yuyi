@@ -100,6 +100,8 @@
         <span id="autoSaveStatus" class="hidden sm:inline-flex items-center text-[11px] font-medium text-slate-500 bg-slate-100 border border-slate-200 px-2.5 py-1.5 rounded-xl">
           พร้อมบันทึกอัตโนมัติ
         </span>
+        <button id="btnUndo" type="button" class="text-xs font-semibold px-3 py-2 rounded-xl bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200 transition" title="ย้อนกลับ (Ctrl+Z)">↶ ย้อนกลับ</button>
+        <button id="btnRedo" type="button" class="text-xs font-semibold px-3 py-2 rounded-xl bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200 transition" title="ทำซ้ำ (Ctrl+Y)">↷ ทำซ้ำ</button>
         <button id="btnSaveProject" type="button" class="text-xs font-semibold px-3 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 transition flex items-center gap-1.5" title="บันทึกไฟล์งานลงเครื่องเพื่อเปิดทำต่อภายหลัง">
           <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
             <path stroke-linecap="round" stroke-linejoin="round" d="M8 7H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-3m-1 4l-3 3m0 0l-3-3m3 3V4" />
@@ -1458,6 +1460,19 @@
     // =========================================================================
     // แสดงกล่องข้อความและรูปภาพบนพื้นหลัง พร้อมลากวาง
     // =========================================================================
+    // รอให้ฟอนต์ที่ใช้โหลดเสร็จก่อนวาดลง canvas (รอสูงสุด 8 วินาที)
+    async function ensureFonts(fields, extraText = '') {
+      const timeout = new Promise((r) => setTimeout(r, 8000));
+      const load = async () => {
+        const links = [...document.querySelectorAll('link[href*="fonts.googleapis.com/css"]')];
+        await Promise.all(links.map((l) => (l.sheet ? null : new Promise((r) => { l.onload = r; l.onerror = r; }))));
+        await Promise.all((fields || []).filter((f) => !f.isCustomImage && f.fontFamily).map((f) =>
+          document.fonts.load(`${f.bold ? '700' : '400'} 40px "${f.fontFamily}"`, `กขคงจั้๊์Aa1 ${f.customText || ''}${extraText}`).catch(() => null)));
+        await document.fonts.ready;
+      };
+      await Promise.race([load(), timeout]);
+    }
+
     // จุดจับที่มุม = ย่อ/ขยายขนาด, จุดจับด้านข้างกล่องข้อความ = ปรับความกว้าง
     function attachResizeHandles(el, field) {
       const isImage = Boolean(field.isCustomImage);
@@ -1657,7 +1672,7 @@
       progressWrapper.classList.remove('hidden');
 
       try {
-        await document.fonts.ready;
+        await ensureFonts(state.fields, JSON.stringify(state.rows));
         const { jsPDF } = window.jspdf;
         const cfg = getA4LayoutConfig();
         const drawCutLines = chkCutLines.checked;
@@ -1724,6 +1739,64 @@
 
     let autoSaveTimer = null;
     let isRestoring = false;
+    // ===== ย้อนกลับ / ทำซ้ำ =====
+    let undoStack = [];
+    let undoIndex = -1;
+    let undoTimer = null;
+    let undoRows = null;
+
+    function takeSnapshot() {
+      const data = {
+        fields: state.fields.map((f) => ({ ...f }))
+      };
+      const sig = JSON.stringify(data, (k, v) => (k === 'imgObj' ? undefined : (k === 'imageDataUrl' ? v.length + v.slice(-40) : v)));
+      return { data, sig };
+    }
+
+    function recordHistory() {
+      clearTimeout(undoTimer);
+      undoTimer = null;
+      if (undoRows !== state.rows) { undoRows = state.rows; undoStack = []; undoIndex = -1; }
+      const snap = takeSnapshot();
+      if (undoIndex >= 0 && undoStack[undoIndex].sig === snap.sig) return;
+      undoStack = undoStack.slice(0, undoIndex + 1);
+      undoStack.push(snap);
+      if (undoStack.length > 50) undoStack.shift();
+      undoIndex = undoStack.length - 1;
+    }
+
+    function queueHistory() {
+      clearTimeout(undoTimer);
+      undoTimer = setTimeout(recordHistory, 400);
+    }
+
+    function stepHistory(direction) {
+      if (undoTimer) recordHistory();
+      const next = undoIndex + direction;
+      if (next < 0 || next >= undoStack.length) {
+        showToast(direction < 0 ? 'ไม่มีขั้นตอนให้ย้อนกลับแล้ว' : 'ไม่มีขั้นตอนให้ทำซ้ำแล้ว', 'error');
+        return;
+      }
+      undoIndex = next;
+      const data = undoStack[next].data;
+      state.fields = data.fields.map((f) => ({ ...f }));
+      if (!state.fields.some((f) => f.key === state.activeFieldKey)) state.activeFieldKey = state.fields[0]?.key || null;
+      renderFieldChips();
+      syncEditorInputs();
+      renderOverlayFields();
+      updatePdfButtonState();
+    }
+
+    document.getElementById('btnUndo').addEventListener('click', () => stepHistory(-1));
+    document.getElementById('btnRedo').addEventListener('click', () => stepHistory(1));
+    document.addEventListener('keydown', (e) => {
+      if (!(e.ctrlKey || e.metaKey)) return;
+      const t = e.target;
+      if (t.tagName === 'TEXTAREA' || (t.tagName === 'INPUT' && ['text', 'email', 'url', 'password', 'search'].includes(t.type))) return;
+      // ใช้ e.code เพื่อให้กดได้แม้แป้นพิมพ์เป็นภาษาไทย
+      if (e.code === 'KeyZ') { e.preventDefault(); stepHistory(e.shiftKey ? 1 : -1); }
+      else if (e.code === 'KeyY') { e.preventDefault(); stepHistory(1); }
+    });
 
     function formatSaveTime() {
       const d = new Date();
@@ -1796,6 +1869,7 @@
 
     function scheduleAutoSave() {
       if (isRestoring) return;
+      queueHistory();
       if (autoSaveStatus) {
         autoSaveStatus.textContent = 'กำลังบันทึก...';
         autoSaveStatus.className = 'hidden sm:inline-flex items-center text-[11px] font-medium text-amber-700 bg-amber-50 border border-amber-200 px-2.5 py-1.5 rounded-xl';
@@ -1897,6 +1971,9 @@
         showToast(`กู้คืนงานจาก "${sourceLabel}" เรียบร้อยแล้ว`, 'success');
       } finally {
         isRestoring = false;
+        undoStack = [];
+        undoIndex = -1;
+        recordHistory();
       }
     }
 
